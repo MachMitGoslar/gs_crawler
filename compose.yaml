@@ -50,17 +50,6 @@ services:
       - gs_generic_scraper_tschuessschule
 
   # === NEWS & MEDIA ===
-  gs_compiler_001_senioren:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_001_senioren:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/001_senioren
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_001_senioren
-
   gs_compiler_040_hp:
     <<: *crawler-defaults
     image: ghcr.io/machmitgoslar/gs_crawler_040_hp:latest
@@ -83,17 +72,6 @@ services:
         bind:
           create_host_path: false
     container_name: gs_compiler_004_zufaellig-nix-vor
-
-  gs_compiler_014_kunst_in_ar:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_014_kunst_in_ar:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/014_kunst_in_ar
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_014_kunst_in_ar
 
   gs_compiler_019_was_app:
     <<: *crawler-defaults

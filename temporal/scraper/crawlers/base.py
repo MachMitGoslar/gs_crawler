@@ -1,17 +1,11 @@
-# crawlers/registry_types.py
+# crawlers/base.py
 from datetime import timedelta
 from typing import Any, Callable, TypedDict
 
 from temporalio.common import RetryPolicy
 
-class CrawlerConfig(TypedDict):
-    name: str
-    task_queue: str
-    cron_expressions: list[str]
-
-
+# Schedule, enabled state and worker group come from crawlers.yaml (runtime/registry.py)
 class CrawlerEntry(TypedDict):
-    config: CrawlerConfig
     workflow_class: type             # any @workflow.defn decorated class
     activities: list[Callable[..., Any]]
 

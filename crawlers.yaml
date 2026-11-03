@@ -4,6 +4,8 @@
 # This file defines ALL crawlers in the system. Other files are generated from it:
 #   - Health Monitor reads this directly
 #   - compose.yaml / compose.dev.yaml generated via scripts/generate-compose.py
+#   - compose.temporal.yaml generated from temporal/compose.template.yaml
+#   - Temporal workers read schedule and enabled directly (mounted read-only)
 #   - README.md tables generated via scripts/generate-readme.py
 #
 # To add a new crawler: Add an entry here, then run ./scripts/generate-all.sh
@@ -12,6 +14,11 @@
 # `disabled_reason`. Disabled crawlers get no service in the generated compose
 # files, are skipped by the generic scraper, the crawler tests and the health
 # monitor, and are marked in the README. Re-enable by removing the two lines.
+#
+# Migration to Temporal: set `runtime: temporal` and a `worker` group from
+# settings.temporal_workers. The crawler then gets no container in compose.yaml;
+# its group worker in compose.temporal.yaml runs it and owns its schedule
+# (`enabled: false` pauses the schedule). Without `runtime` it stays a container.
 # =============================================================================
 
 # -----------------------------------------------------------------------------
@@ -21,6 +28,27 @@ settings:
   ghcr_prefix: "ghcr.io/machmitgoslar/gs_crawler"
   output_volume: "./httpdocs/crawler:/app/output"
   default_restart: "unless-stopped"
+
+  # Temporal worker groups, cut by risk. Each group is its own hardened container
+  # that only sees the output folders (and secrets) of its own crawlers.
+  #   image: base  = requests/bs4/lxml
+  #          media = base + image decoders (Pillow, imageio, matplotlib)
+  #   secrets: env variables passed through from .env (only to this group)
+  temporal_workers:
+    generic:          # config crawlers, declarative selectors, JSON only
+      image: base
+    data:             # custom code, JSON/XML output only
+      image: base
+    html:             # writes HTML/JS into the docroot
+      image: base
+    media:            # decodes external images
+      image: media
+    freiwilligen:
+      image: base
+      secrets: [FREIWILLIGEN_AGENTUR_API_KEY]
+    wochenmarkt:
+      image: base
+      secrets: [WOCHENMARKT_CLIENT_ID, WOCHENMARKT_CLIENT_SECRET]
 
 # -----------------------------------------------------------------------------
 # Crawler Categories (for documentation grouping)
@@ -85,6 +113,8 @@ crawlers:
     expected_files:
       - "001_senioren/001_senioren_feed.xml"
     implementation: custom
+    runtime: temporal
+    worker: data
 
   - id: "002_gz"
     name: "Goslarsche Zeitung"
@@ -138,6 +168,8 @@ crawlers:
     expected_files:
       - "014_kunst_in_ar/017-kunst-in-ar-single.json"
     implementation: custom
+    runtime: temporal
+    worker: data
 
   - id: "019_was_app"
     name: "WasApp Community"

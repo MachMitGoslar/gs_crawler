@@ -3,9 +3,12 @@ FROM python:3.13-slim
 
 WORKDIR /app
 
-COPY requirements.txt .
+# base: requests/bs4/lxml; media: zusätzlich Bild-Decoder aus requirements-media.txt (siehe crawlers.yaml)
+ARG VARIANT=base
+COPY requirements*.txt .
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r requirements.txt \
+    && if [ "$VARIANT" != base ]; then pip install -r "requirements-$VARIANT.txt"; fi \
     # Kein Brotli-Decoder im Image (CVE-2026-111497, siehe docs/HARDENING.md): Build bricht ab, falls eine Abhängigkeit ihn nachzieht
     && ! pip show brotli brotlicffi brotlipy >/dev/null 2>&1
 

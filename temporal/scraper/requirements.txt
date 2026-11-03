@@ -12,3 +12,4 @@ temporalio==1.35.0
 types-protobuf==7.35.1.20260906
 typing_extensions==4.16.0
 urllib3==2.8.0
+PyYAML==6.0.3

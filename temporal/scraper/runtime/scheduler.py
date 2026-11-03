@@ -1,61 +1,97 @@
 # runtime/scheduler.py
 from datetime import timedelta
+
 from temporalio.client import (
     Client,
     Schedule,
     ScheduleActionStartWorkflow,
+    ScheduleAlreadyRunningError,
+    ScheduleOverlapPolicy,
     SchedulePolicy,
     ScheduleSpec,
     ScheduleState,
-    ScheduleAlreadyRunningError,
-    ScheduleOverlapPolicy,
     ScheduleUpdate,
     ScheduleUpdateInput,
 )
+from temporalio.service import RPCError, RPCStatusCode
+
+from runtime.registry import RegistryCrawler
+
+# Marks a pause that comes from `enabled: false`, so re-enabling only lifts that pause and not one set in the UI
+REGISTRY_PAUSE_NOTE = "Pausiert: enabled: false in crawlers.yaml"
 
 
-from crawlers.base import CrawlerEntry
-
-async def ensure_schedules(client: Client, crawler_configs: list[CrawlerEntry]):
+async def ensure_schedule(client: Client, crawler: RegistryCrawler, workflow_class: type) -> None:
     """
-    Create the schedule of every crawler or update an existing one.
-    On update only action, spec and policy are replaced; the state (e.g. paused via the UI) is kept.
+    Create the schedule of a crawler or update an existing one from crawlers.yaml.
+    On update only action, spec and policy are replaced; a pause set in the UI is kept.
     """
-    for entry in crawler_configs:
-        config = entry["config"]
-        schedule_id = f"schedule-{config['name']}"
+    action = ScheduleActionStartWorkflow(
+        workflow_class.run,
+        id=f"{crawler.id}-scheduled-run",
+        task_queue=crawler.task_queue,
+    )
+    spec = ScheduleSpec(
+        cron_expressions=crawler.cron_expressions,
+        time_zone_name="UTC",  # same as the old cron/scheduler.py, see docs/HARDENING.md
+        jitter=timedelta(seconds=30),  # avoid thundering herd
+    )
+    # Skip a run if the previous one is still active instead of piling up
+    policy = SchedulePolicy(overlap=ScheduleOverlapPolicy.SKIP)
 
-        action = ScheduleActionStartWorkflow(
-            entry["workflow_class"].run,
-            id=f"{config['name']}-scheduled-run",
-            task_queue=config["task_queue"],
-        )
-        spec = ScheduleSpec(
-            cron_expressions=config["cron_expressions"],
-            time_zone_name="UTC",  # same as the old cron/scheduler.py, see docs/HARDENING.md
-            jitter=timedelta(seconds=30),  # avoid thundering herd
-        )
-        # Skip a run if the previous one is still active instead of piling up
-        policy = SchedulePolicy(overlap=ScheduleOverlapPolicy.SKIP)
-
-        try:
-            await client.create_schedule(
-                schedule_id,
-                schedule=Schedule(
-                    action=action,
-                    spec=spec,
-                    policy=policy,
-                    state=ScheduleState(note=f"Scheduled crawler: {config['name']}"),
+    try:
+        await client.create_schedule(
+            crawler.schedule_id,
+            schedule=Schedule(
+                action=action,
+                spec=spec,
+                policy=policy,
+                state=ScheduleState(
+                    paused=not crawler.enabled,
+                    note=REGISTRY_PAUSE_NOTE if not crawler.enabled else f"Crawler {crawler.id}",
                 ),
-            )
-            print(f"Schedule created: {schedule_id}")
-        except ScheduleAlreadyRunningError:
-            async def update_schedule(input: ScheduleUpdateInput) -> ScheduleUpdate:
-                schedule = input.description.schedule
-                schedule.action = action
-                schedule.spec = spec
-                schedule.policy = policy
-                return ScheduleUpdate(schedule=schedule)
+            ),
+        )
+        print(f"Schedule created: {crawler.schedule_id}" + ("" if crawler.enabled else " (paused)"))
+        return
+    except ScheduleAlreadyRunningError:
+        pass
 
-            await client.get_schedule_handle(schedule_id).update(update_schedule)
-            print(f"Schedule updated: {schedule_id}")
+    handle = client.get_schedule_handle(crawler.schedule_id)
+
+    async def update_schedule(input: ScheduleUpdateInput) -> ScheduleUpdate:
+        schedule = input.description.schedule
+        schedule.action = action
+        schedule.spec = spec
+        schedule.policy = policy
+        return ScheduleUpdate(schedule=schedule)
+
+    await handle.update(update_schedule)
+
+    state = (await handle.describe()).schedule.state
+    if not crawler.enabled and not state.paused:
+        await handle.pause(note=REGISTRY_PAUSE_NOTE)
+        print(f"Schedule paused: {crawler.schedule_id}")
+    elif crawler.enabled and state.paused and state.note == REGISTRY_PAUSE_NOTE:
+        await handle.unpause(note=f"Crawler {crawler.id}")
+        print(f"Schedule resumed: {crawler.schedule_id}")
+    else:
+        print(f"Schedule updated: {crawler.schedule_id}")
+
+
+async def remove_stale_schedules(client: Client, registry: list[RegistryCrawler]) -> None:
+    """
+    Delete crawler schedules (schedule-*) whose crawler is not on Temporal anymore,
+    e.g. switched back to a container or removed from crawlers.yaml. Every worker runs this;
+    it is idempotent, a schedule already deleted by another worker is ignored.
+    """
+    wanted = {c.schedule_id for c in registry if c.temporal}
+    async for listed in await client.list_schedules():
+        if not listed.id.startswith("schedule-") or listed.id in wanted:
+            continue
+        try:
+            await client.get_schedule_handle(listed.id).delete()
+            print(f"Schedule deleted: {listed.id}")
+        except RPCError as e:
+            if e.status != RPCStatusCode.NOT_FOUND:
+                raise

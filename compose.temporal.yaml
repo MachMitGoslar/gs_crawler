@@ -1,3 +1,8 @@
+# =============================================================================
+# Temporal Stack for GS Crawler
+# GENERATED FILE - Do not edit directly!
+# Edit crawlers.yaml or temporal/compose.template.yaml and run: python scripts/generate-compose.py
+# =============================================================================
 name: temporal-gs-crawler
 
 # Gemeinsame Härtung analog zu compose.yaml: kein Root, schreibgeschütztes Dateisystem, keine Capabilities.
@@ -15,11 +20,13 @@ x-hardening: &hardening
 
 services:
 
-  crawler_worker:
+  crawler_worker_data:
     <<: *hardening
+    image: ghcr.io/machmitgoslar/gs_crawler_temporal_worker:latest
     build:
       context: ./temporal/scraper
-      dockerfile: Dockerfile
+      args:
+        VARIANT: base
     user: "${CRAWLER_UID:?CRAWLER_UID fehlt (siehe .env.example)}:${CRAWLER_GID:?CRAWLER_GID fehlt (siehe .env.example)}"
     # Nur Frontend-Netz: Temporal-API und Internet, kein Zugriff auf Postgres
     networks:
@@ -31,10 +38,15 @@ services:
       - TEMPORAL_HOST=temporal
       - TEMPORAL_PORT=7233
       - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
-      # Optional: Worker auf einzelne Task Queues beschränken, um sie getrennt zu skalieren
-      - TASK_QUEUES=${TASK_QUEUES:-}
-    # Jeder Crawler sieht nur seinen eigenen Ausgabeordner
+      - REGISTRY_FILE=/app/crawlers.yaml
+      - WORKER_GROUP=data
     volumes:
+      - type: bind
+        source: ./crawlers.yaml
+        target: /app/crawlers.yaml
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: ./httpdocs/crawler/001_senioren
         target: /app/output/001_senioren

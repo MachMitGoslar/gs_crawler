@@ -6,11 +6,16 @@ Usage:
     python scripts/generate-compose.py          # Generate both files
     python scripts/generate-compose.py --dev    # Generate only compose.dev.yaml
     python scripts/generate-compose.py --prod   # Generate only compose.yaml
+    python scripts/generate-compose.py --temporal  # Generate only compose.temporal.yaml
 
 Jeder Container läuft gehärtet (nicht als Root, schreibgeschütztes Root-Dateisystem,
 keine Capabilities) und bekommt nur seinen eigenen Ordner httpdocs/crawler/<id>
 als /app/output. Die Ordner müssen vor `docker compose up` existieren
 (scripts/init-output-dirs.sh), sonst legt Docker sie als root an.
+
+Crawler mit `runtime: temporal` bekommen keinen eigenen Container, sondern laufen im
+Temporal-Worker ihrer `worker`-Gruppe (compose.temporal.yaml). Jeder Gruppen-Worker
+sieht nur die Ordner und Secrets seiner eigenen Crawler.
 """
 
 import yaml
@@ -21,6 +26,9 @@ from collections import defaultdict
 SCRIPT_DIR = Path(__file__).parent
 PROJECT_ROOT = SCRIPT_DIR.parent
 REGISTRY_FILE = PROJECT_ROOT / "crawlers.yaml"
+TEMPORAL_TEMPLATE = PROJECT_ROOT / "temporal" / "compose.template.yaml"
+WORKERS_MARKER = "  # @@TEMPORAL_WORKERS@@\n"
+VOLUMES_MARKER = "  # @@TEMPORAL_VOLUMES@@\n"
 
 HEALTH_MONITOR = '000_health_monitor'
 CRAWLER_ROOT = "./httpdocs/crawler"
@@ -35,6 +43,11 @@ def load_registry():
 def is_enabled(crawler):
     """Crawler können in crawlers.yaml mit `enabled: false` pausiert werden."""
     return crawler.get('enabled', True)
+
+
+def is_temporal(crawler):
+    """Crawler, die schon nach Temporal umgezogen sind, laufen nicht mehr als eigener Container."""
+    return crawler.get('runtime') == 'temporal'
 
 
 def get_service_name(crawler):
@@ -178,6 +191,8 @@ def generate_compose(registry, mode):
     by_category = defaultdict(list)
     config_crawlers_by_dir = defaultdict(list)
     for crawler in crawlers:
+        if is_temporal(crawler):
+            continue
         if crawler.get('implementation') == 'config':
             config_crawlers_by_dir[crawler.get('config_dir', 'simple')].append(crawler)
         elif is_enabled(crawler):
@@ -233,10 +248,100 @@ def generate_compose(registry, mode):
     return '\n'.join(lines)
 
 
+def named_volume(volume):
+    """Name eines benannten Volumes (z. B. gs_033_data aus gs_033_data:/data), None bei Bind-Mounts."""
+    name = volume.split(':')[0]
+    return None if name.startswith(('.', '/')) else name
+
+
+def temporal_worker_lines(group, settings, crawlers, ghcr_prefix):
+    """Compose-Service für einen Temporal-Worker, der nur die Crawler seiner Gruppe ausführt."""
+    variant = settings.get('image', 'base')
+    image = f"{ghcr_prefix}_temporal_worker" + ("" if variant == 'base' else f"_{variant}")
+    lines = [
+        f"  crawler_worker_{group}:",
+        "    <<: *hardening",
+        f"    image: {image}:latest",
+        "    build:",
+        "      context: ./temporal/scraper",
+        "      args:",
+        f"        VARIANT: {variant}",
+        '    user: "${CRAWLER_UID:?CRAWLER_UID fehlt (siehe .env.example)}:${CRAWLER_GID:?CRAWLER_GID fehlt (siehe .env.example)}"',
+        "    # Nur Frontend-Netz: Temporal-API und Internet, kein Zugriff auf Postgres",
+        "    networks:",
+        "      - temporal-frontend",
+        "    depends_on:",
+        "      temporal:",
+        "        condition: service_healthy",
+        "    environment:",
+        "      - TEMPORAL_HOST=temporal",
+        "      - TEMPORAL_PORT=7233",
+        "      - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}",
+        "      - REGISTRY_FILE=/app/crawlers.yaml",
+        f"      - WORKER_GROUP={group}",
+    ]
+    # Secrets einzeln durchreichen statt env_file: .env, damit andere Gruppen sie nie sehen
+    for secret in settings.get('secrets', []):
+        lines.append(f"      - {secret}=${{{secret}:?{secret} fehlt (siehe .env.example)}}")
+    lines.append("    volumes:")
+    lines += bind_mount("./crawlers.yaml", "/app/crawlers.yaml", read_only=True)
+    for crawler in sorted(crawlers, key=lambda c: c['id']):
+        cid = crawler['id']
+        lines += bind_mount(f"{CRAWLER_ROOT}/{cid}", f"/app/output/{cid}")
+        for volume in crawler.get('volumes', []):
+            lines.append(f"      - {volume}")
+    lines.append("")
+    return lines
+
+
+def generate_temporal_compose(registry):
+    """compose.temporal.yaml: Infrastruktur aus der Vorlage plus ein Worker je Gruppe mit aktiven Crawlern."""
+    groups = registry['settings'].get('temporal_workers', {})
+    ghcr_prefix = registry['settings']['ghcr_prefix']
+
+    by_group = defaultdict(list)
+    for crawler in registry['crawlers']:
+        if not is_temporal(crawler):
+            continue
+        group = crawler.get('worker')
+        if group not in groups:
+            sys.exit(f"❌ {crawler['id']}: worker '{group}' fehlt in settings.temporal_workers")
+        if is_enabled(crawler):
+            by_group[group].append(crawler)
+
+    workers, volumes = [], []
+    for group in groups:
+        if by_group[group]:
+            workers += temporal_worker_lines(group, groups[group], by_group[group], ghcr_prefix)
+            for crawler in by_group[group]:
+                for volume in crawler.get('volumes', []):
+                    name = named_volume(volume)
+                    if name and name not in volumes:
+                        volumes.append(name)
+
+    template = TEMPORAL_TEMPLATE.read_text(encoding='utf-8')
+    for marker in (WORKERS_MARKER, VOLUMES_MARKER):
+        if marker not in template:
+            sys.exit(f"❌ Marker {marker.strip()} fehlt in {TEMPORAL_TEMPLATE}")
+    header = [
+        "# =============================================================================",
+        "# Temporal Stack for GS Crawler",
+        "# GENERATED FILE - Do not edit directly!",
+        "# Edit crawlers.yaml or temporal/compose.template.yaml and run: python scripts/generate-compose.py",
+        "# =============================================================================",
+        "",
+    ]
+    template = ''.join(line for line in template.splitlines(keepends=True) if not line.startswith('# TEMPLATE:'))
+    content = template.replace(WORKERS_MARKER, '\n'.join(workers))
+    content = content.replace(VOLUMES_MARKER, ''.join(f"  {name}:\n" for name in volumes))
+    return '\n'.join(header) + content
+
+
 def main():
     args = sys.argv[1:]
     generate_dev = '--dev' in args or not args
     generate_prod = '--prod' in args or not args
+    generate_temporal = '--temporal' in args or not args
 
     print("Loading crawler registry...")
     registry = load_registry()
@@ -255,6 +360,12 @@ def main():
         with open(PROJECT_ROOT / "compose.yaml", 'w', encoding='utf-8') as f:
             f.write(generate_compose(registry, 'prod'))
         print("  -> compose.yaml written")
+
+    if generate_temporal:
+        print("Generating compose.temporal.yaml...")
+        with open(PROJECT_ROOT / "compose.temporal.yaml", 'w', encoding='utf-8') as f:
+            f.write(generate_temporal_compose(registry))
+        print("  -> compose.temporal.yaml written")
 
     print("Done!")
 
