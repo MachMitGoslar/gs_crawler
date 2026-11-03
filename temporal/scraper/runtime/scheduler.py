@@ -1,51 +1,60 @@
 # runtime/scheduler.py
-import asyncio
 from datetime import timedelta
 from temporalio.client import (
     Client,
     Schedule,
     ScheduleActionStartWorkflow,
+    SchedulePolicy,
     ScheduleSpec,
     ScheduleState,
     ScheduleAlreadyRunningError,
+    ScheduleOverlapPolicy,
+    ScheduleUpdate,
+    ScheduleUpdateInput,
 )
+
 
 from crawlers.base import CrawlerEntry
 
 async def ensure_schedules(client: Client, crawler_configs: list[CrawlerEntry]):
     """
-    Iterate through all crawler configurations to ensure their scheduled tasks exist.
-    Using create_schedule and catching AlreadyRunningError for simple idempotency logic.
+    Create the schedule of every crawler or update an existing one.
+    On update only action, spec and policy are replaced; the state (e.g. paused via the UI) is kept.
     """
-    for config in crawler_configs:
-        schedule_id = f"schedule-{config['config']['name']}"
-        
-        # Specify the Workflow to be started by the schedule
+    for entry in crawler_configs:
+        config = entry["config"]
+        schedule_id = f"schedule-{config['name']}"
+
         action = ScheduleActionStartWorkflow(
-            config["workflow_class"].run,  # Reference the run method of the Workflow class
-            id=f"{config['config']['name']}-scheduled-run",
-            task_queue=config['config']["task_queue"],
-            # Can pass an initial input like {"url": "..."}
+            entry["workflow_class"].run,
+            id=f"{config['name']}-scheduled-run",
+            task_queue=config["task_queue"],
         )
-        
-        # Define the timing rules
         spec = ScheduleSpec(
-            cron_expressions=config['config']["cron_expressions"],
-            jitter=timedelta(seconds=30)  # Recommended to add jitter to avoid thundering herd
+            cron_expressions=config["cron_expressions"],
+            jitter=timedelta(seconds=30),  # avoid thundering herd
         )
-        
-        # Create the schedule
+        # Skip a run if the previous one is still active instead of piling up
+        policy = SchedulePolicy(overlap=ScheduleOverlapPolicy.SKIP)
+
         try:
             await client.create_schedule(
                 schedule_id,
-                Schedule(
+                schedule=Schedule(
                     action=action,
                     spec=spec,
-                    state=ScheduleState(note=f"Scheduled crawler: {config['config']['name']}"),
-                )
+                    policy=policy,
+                    state=ScheduleState(note=f"Scheduled crawler: {config['name']}"),
+                ),
             )
             print(f"Schedule created: {schedule_id}")
         except ScheduleAlreadyRunningError:
-            # If the schedule already exists, it means this is a restart. Subsequent Worker restarts will not interrupt running schedules.
-            # If you need to update the schedule time, you can call client.get_schedule_handle(schedule_id).update(...)
-            print(f"Schedule already exists, skipping creation: {schedule_id}")
+            async def update_schedule(input: ScheduleUpdateInput) -> ScheduleUpdate:
+                schedule = input.description.schedule
+                schedule.action = action
+                schedule.spec = spec
+                schedule.policy = policy
+                return ScheduleUpdate(schedule=schedule)
+
+            await client.get_schedule_handle(schedule_id).update(update_schedule)
+            print(f"Schedule updated: {schedule_id}")

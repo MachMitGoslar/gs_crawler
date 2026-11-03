@@ -1,5 +1,50 @@
 name: temporal-gs-crawler
+
+# Gemeinsame Härtung analog zu compose.yaml: kein Root, schreibgeschütztes Dateisystem, keine Capabilities.
+# Beschreibbar sind nur /tmp (tmpfs) und die gemounteten Ordner.
+x-hardening: &hardening
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,size=64m
+  init: true
+  restart: unless-stopped
+
 services:
+
+  crawler_worker:
+    <<: *hardening
+    build:
+      context: ./temporal/scraper
+      dockerfile: Dockerfile
+    user: "${CRAWLER_UID:?CRAWLER_UID fehlt (siehe .env.example)}:${CRAWLER_GID:?CRAWLER_GID fehlt (siehe .env.example)}"
+    networks:
+      - temporal-gs-crawler-network
+    depends_on:
+      temporal:
+        condition: service_healthy
+    environment:
+      - TEMPORAL_HOST=temporal
+      - TEMPORAL_PORT=7233
+      - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
+      # Optional: Worker auf einzelne Task Queues beschränken, um sie getrennt zu skalieren
+      - TASK_QUEUES=${TASK_QUEUES:-}
+    # Jeder Crawler sieht nur seinen eigenen Ausgabeordner
+    volumes:
+      - type: bind
+        source: ./httpdocs/crawler/001_senioren
+        target: /app/output/001_senioren
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/014_kunst_in_ar
+        target: /app/output/014_kunst_in_ar
+        bind:
+          create_host_path: false
+
   postgresql:
     image: postgres:16
     environment:
@@ -8,9 +53,9 @@ services:
     networks:
       - temporal-gs-crawler-network
     volumes:
-      - /var/lib/postgresql/data
+      - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U temporal"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
       interval: 5s
       timeout: 5s
       retries: 60
@@ -28,7 +73,7 @@ services:
       - POSTGRES_USER=${POSTGRES_USER}
       - POSTGRES_PWD=${POSTGRES_PASSWORD}
       - POSTGRES_SEEDS=postgresql
-      - SQL_PASSWORD=${POSTGRES_USER}
+      - SQL_PASSWORD=${POSTGRES_PASSWORD}
     networks:
       - temporal-gs-crawler-network
     volumes:
@@ -54,7 +99,7 @@ services:
     volumes:
       - ./temporal/dynamicconfig:/etc/temporal/config/dynamicconfig
     ports:
-      - ${TEMPORAL_PORT:-7233}:7233
+      - 127.0.0.1:${TEMPORAL_PORT:-7233}:7233
     healthcheck:
       test: ["CMD", "nc", "-z", "localhost", "7233"]
       interval: 5s
@@ -79,6 +124,7 @@ services:
     command: /scripts/create-namespace.sh
 
   temporal-ui:
+    <<: *hardening
     image: temporalio/ui:2.49.1
     depends_on:
       temporal:
@@ -89,7 +135,10 @@ services:
     networks:
       - temporal-gs-crawler-network
     ports:
-      - ${TEMPORAL_UI_PORT:-8080}:8080
+      - 127.0.0.1:${TEMPORAL_UI_PORT:-8080}:8080
+
+volumes:
+  postgres-data:
 
 networks:
   temporal-gs-crawler-network:

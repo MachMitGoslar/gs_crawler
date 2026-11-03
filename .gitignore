@@ -29,6 +29,7 @@ docker_instances/*/__pycache__
 # --- Container Output ---
 # Local output directories in container folders
 docker_instances/*/output
+temporal/scraper/output/
 
 # --- Development & Testing ---
 # Test output from local scraper testing

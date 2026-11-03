@@ -13,7 +13,7 @@ Each crawler had its own:
 
 ### After: ~12 Containers (50% reduction)
 - **2 Generic scraper containers** handling 9 crawlers via YAML configs
-- **12 Specialized containers** for unique requirements (Selenium, image processing, etc.)
+- **12 Specialized containers** for unique requirements (matplotlib, image processing, etc.)
 
 ## Architecture
 
@@ -40,8 +40,8 @@ Each crawler had its own:
 │  - 019_was_app (high-frequency, 3-min interval)             │
 │  - 032_webcams_goslar (GIF generation)                      │
 │  - 033_goslar24-7 (SQLite + time-series GIF)                │
-│  - 035_talsperren (Selenium + matplotlib)                   │
-│  - 045_naturgefahren (Selenium + form automation)           │
+│  - 035_talsperren (requests + matplotlib)                   │
+│  - 045_naturgefahren (requests + BeautifulSoup)             │
 │  - 047_bodenwasser (image annotation)                       │
 │  - 068_altstadtfest (Flask stateful API)                    │
 └─────────────────────────────────────────────────────────────┘

@@ -81,7 +81,7 @@ Das GS Crawler System besteht aus 24 Docker Containern, die verschiedene Website
 - **Aufgabe:** Studienangebote von TschüssSchule
 - **Quelle:** https://tschuessschule.de/studium/
 - **Output:** `050_tschuessschule_studium.json`, `050_tschuessschule_studium-alle.json`
-- **Technologie:** Selenium
+- **Technologie:** Generic Scraper (requests + BeautifulSoup, YAML-Config)
 
 #### 053_tschuessschule_praktikum - Praktikum
 - **Container:** `gs_compiler_053_tschuessschule_praktikum`
@@ -89,7 +89,7 @@ Das GS Crawler System besteht aus 24 Docker Containern, die verschiedene Website
 - **Aufgabe:** Praktikumsangebote von TschüssSchule
 - **Quelle:** https://tschuessschule.de/praktikum/
 - **Output:** `053_tschuessschule_praktikum.json`, `053_tschuessschule_praktikum-alle.json`
-- **Technologie:** Selenium
+- **Technologie:** Generic Scraper (requests + BeautifulSoup, YAML-Config)
 
 #### 054_tschuessschule_ausbildung - Ausbildung
 - **Container:** `gs_compiler_054_tschuessschule_ausbildung`
@@ -97,7 +97,7 @@ Das GS Crawler System besteht aus 24 Docker Containern, die verschiedene Website
 - **Aufgabe:** Ausbildungsangebote von TschüssSchule
 - **Quelle:** https://tschuessschule.de/ausbildungsberufe/
 - **Output:** `054_tschuessschule_ausbildung.json`, `054_tschuessschule_ausbildung-alle.json`
-- **Technologie:** Selenium
+- **Technologie:** Generic Scraper (requests + BeautifulSoup, YAML-Config)
 
 ### 🎨 Kultur & Veranstaltungen
 
@@ -153,7 +153,7 @@ Das GS Crawler System besteht aus 24 Docker Containern, die verschiedene Website
 - **Aufgabe:** Wetterwarnungen und Naturgefahren für Goslar
 - **Quelle:** https://www.naturgefahrenportal.de/de/alerts
 - **Output:** `045_naturgefahren_de.json`
-- **Technologie:** Selenium (Firefox)
+- **Technologie:** requests + BeautifulSoup
 
 ### 💧 Umwelt & Ressourcen
 

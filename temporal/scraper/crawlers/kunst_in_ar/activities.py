@@ -18,7 +18,8 @@ with workflow.unsafe.imports_passed_through():
 
 CRAWLER_URL = "https://kunst-in-ar.de/crawler.html"
 BASE_URL = "https://kunst-in-ar.de"
-FILE_PATH = "./output/017-kunst-in-ar-single.json"
+FILE_PATH = "./output/014_kunst_in_ar/017-kunst-in-ar-single.json"
+REQUEST_TIMEOUT = 20
 
 @dataclass
 class CrawlerResultItem:
@@ -38,8 +39,9 @@ class ArtistDetails:
 
 
 @activity.defn
-async def crawl_artists() -> list[Artist]:
-    response = requests.get(CRAWLER_URL)
+def crawl_artists() -> list[Artist]:
+    response = requests.get(CRAWLER_URL, timeout=REQUEST_TIMEOUT)
+    response.raise_for_status()
     soup = BeautifulSoup(response.text, "html.parser")
     table = soup.find("table")
     headers = [th.get_text(strip=True) for th in table.find_all("th")]
@@ -61,7 +63,7 @@ async def crawl_artists() -> list[Artist]:
     return artists
 
 @activity.defn
-async def crawl_artist(artist: Artist) -> ArtistDetails:
+def crawl_artist(artist: Artist) -> ArtistDetails:
     name = artist.name
     image_url = random.choice(artist.images)
 
@@ -72,7 +74,7 @@ async def crawl_artist(artist: Artist) -> ArtistDetails:
 
     about_me = ""
     try:
-        detail_response = requests.get(cta_url)
+        detail_response = requests.get(cta_url, timeout=REQUEST_TIMEOUT)
         activity.logger.debug(f"CTA URL: {cta_url}")
         detail_soup = BeautifulSoup(detail_response.text, "html.parser")
 
@@ -95,19 +97,21 @@ async def crawl_artist(artist: Artist) -> ArtistDetails:
     )
 
 @activity.defn
-async def save_artist(artist_details: ArtistDetails):
+def save_artist(artist_details: ArtistDetails):
     if not ensure_directory_exists(os.path.dirname(FILE_PATH)):
         raise SystemError("could not create output directory")
     output = {
         "title": "Kunst in AR",
         "description": artist_details.description,
         "image_url": artist_details.image_url,
-        "call_to_action_url": artist_details.image_url,
+        "call_to_action_url": artist_details.cta_url,
         "published_at": datetime.now().strftime("%Y-%m-%dT%H:%M")
     }
 
-    with open(FILE_PATH, "w", encoding="utf-8") as f:
+    tmp_path = f"{FILE_PATH}.tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
+    os.replace(tmp_path, FILE_PATH)
 
     activity.logger.info(f"✅ Künstlerdaten gespeichert in '{FILE_PATH}'")
     activity.logger.debug(json.dumps(output, ensure_ascii=False, indent=2))

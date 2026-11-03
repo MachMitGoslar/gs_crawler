@@ -14,7 +14,8 @@ with workflow.unsafe.imports_passed_through():
 
 # Konfiguration
 URL = "https://www.goslar.de/leben-in-goslar/senioren/seniorenzeitung"
-FILE_PATH = "./output/001_senioren_feed.xml"
+FILE_PATH = "./output/001_senioren/001_senioren_feed.xml"
+REQUEST_TIMEOUT = 20
 
 def ensure_directory_exists(path: str, permissions: int = 0o755) -> bool:
     if os.path.isdir(path):
@@ -27,13 +28,10 @@ def ensure_directory_exists(path: str, permissions: int = 0o755) -> bool:
 
 
 def load_html(url):
-    try:
-        response = requests.get(url)
-        response.raise_for_status()
-        return html.fromstring(response.content)
-    except Exception as e:
-        print(f"Fehler beim Laden der Seite: {e}")
-        exit(1)
+    # Fehler bewusst nicht abfangen: Temporal übernimmt Retries
+    response = requests.get(url, timeout=REQUEST_TIMEOUT)
+    response.raise_for_status()
+    return html.fromstring(response.content)
 
 
 def create_new_feed():
@@ -64,7 +62,7 @@ class CrawlerResult:
     items: list[CrawlerResultItem]
 
 @activity.defn
-async def crawl_senioren() -> CrawlerResult:
+def crawl_senioren() -> CrawlerResult:
     dom = load_html(URL)
 
     pdf_links = dom.xpath('//a[contains(@href, ".pdf")]')
@@ -91,7 +89,7 @@ async def crawl_senioren() -> CrawlerResult:
     return CrawlerResult(image, items)
 
 @activity.defn
-async def save_senioren(out: CrawlerResult):
+def save_senioren(out: CrawlerResult):
     if not ensure_directory_exists(os.path.dirname(FILE_PATH)):
         raise SystemError("could not create output directory")
     
@@ -125,7 +123,9 @@ async def save_senioren(out: CrawlerResult):
         ET.SubElement(item, "title").text = "Eine neue Ausgabe der Seniorenzeitung ist erschienen!"
 
     tree = ET.ElementTree(rss)
-    tree.write(FILE_PATH, encoding="utf-8", xml_declaration=True)
+    tmp_path = f"{FILE_PATH}.tmp"
+    tree.write(tmp_path, encoding="utf-8", xml_declaration=True)
+    os.replace(tmp_path, FILE_PATH)
 
 def set_or_create(parent, tag, text):
     node = parent.find(tag)

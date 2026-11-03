@@ -1,8 +1,8 @@
-from datetime import timedelta
-
 from temporalio import workflow
 
-from .activities import crawl_senioren, save_senioren
+with workflow.unsafe.imports_passed_through():
+    from crawlers.base import ACTIVITY_RETRY, ACTIVITY_TIMEOUT
+    from .activities import crawl_senioren, save_senioren
 
 @workflow.defn
 class SeniorenCrawlerWorkflow:
@@ -10,11 +10,13 @@ class SeniorenCrawlerWorkflow:
     async def run(self):
         result = await workflow.execute_activity(
             crawl_senioren,
-            start_to_close_timeout=timedelta(seconds=10),
+            start_to_close_timeout=ACTIVITY_TIMEOUT,
+            retry_policy=ACTIVITY_RETRY,
         )
 
         return await workflow.execute_activity(
             save_senioren,
             result,
-            start_to_close_timeout=timedelta(seconds=10),
+            start_to_close_timeout=ACTIVITY_TIMEOUT,
+            retry_policy=ACTIVITY_RETRY,
         )

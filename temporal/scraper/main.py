@@ -10,31 +10,47 @@ from crawlers import CRAWLERS
 from runtime.scheduler import ensure_schedules
 
 
-async def main() -> None:
-    host = os.getenv("TEMPORAL_HOST", "localhost:7233")
-    namespace = os.getenv("TEMPORAL_NAMESPACE", "default")
-    logging.basicConfig(level=logging.DEBUG)
+def temporal_address() -> str:
+    host = os.getenv("TEMPORAL_HOST", "localhost")
+    if ":" not in host:
+        host = f"{host}:{os.getenv('TEMPORAL_PORT', '7233')}"
+    return host
 
-    logging.debug(f"Connecting to temporal instance at {host}")
-    client = await Client.connect(host, namespace=namespace)
+
+async def main() -> None:
+    address = temporal_address()
+    namespace = os.getenv("TEMPORAL_NAMESPACE", "default")
+    logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
+
+    # Optional: restrict this process to some task queues (comma separated) to scale workers apart
+    only_queues = {q.strip() for q in os.getenv("TASK_QUEUES", "").split(",") if q.strip()}
+    crawlers = [
+        c for c in CRAWLERS
+        if not only_queues or c["config"]["task_queue"] in only_queues
+    ]
+
+    logging.info(f"Connecting to temporal instance at {address}")
+    client = await Client.connect(address, namespace=namespace)
 
     # Ensure schedules exist (safe on every restart)
-    await ensure_schedules(client, CRAWLERS)
+    await ensure_schedules(client, crawlers)
 
-    # Start one Worker per task queue, all inside a single process
-    workers = []
-    for crawler in CRAWLERS:
-        workers.append(
-            Worker(
-                client,
-                task_queue=crawler["config"]["task_queue"],
-                workflows=[crawler["workflow_class"]],
-                activities=crawler["activities"],
-            )
+    # Activities are sync (requests); run them in threads so the event loop is never blocked
+    executor = ThreadPoolExecutor(max_workers=int(os.getenv("ACTIVITY_THREADS", "16")))
+
+    # One Worker per task queue, all inside a single process
+    workers = [
+        Worker(
+            client,
+            task_queue=crawler["config"]["task_queue"],
+            workflows=[crawler["workflow_class"]],
+            activities=crawler["activities"],
+            activity_executor=executor,
         )
+        for crawler in crawlers
+    ]
 
-    print(f"🚀 Starting {len(workers)} worker(s) for {len(CRAWLERS)} crawler(s)")
-    # Run all workers concurrently in this single container
+    print(f"🚀 Starting {len(workers)} worker(s) for {len(crawlers)} crawler(s)")
     await asyncio.gather(*(w.run() for w in workers))
 
 
