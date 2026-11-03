@@ -21,8 +21,9 @@ services:
       context: ./temporal/scraper
       dockerfile: Dockerfile
     user: "${CRAWLER_UID:?CRAWLER_UID fehlt (siehe .env.example)}:${CRAWLER_GID:?CRAWLER_GID fehlt (siehe .env.example)}"
+    # Nur Frontend-Netz: Temporal-API und Internet, kein Zugriff auf Postgres
     networks:
-      - temporal-gs-crawler-network
+      - temporal-frontend
     depends_on:
       temporal:
         condition: service_healthy
@@ -46,12 +47,23 @@ services:
           create_host_path: false
 
   postgresql:
+    <<: *hardening
     image: postgres:16
+    # Der Entrypoint startet als root, korrigiert Rechte am Datenordner und wechselt dann zum User postgres
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+      - /var/run/postgresql:rw,noexec,nosuid,size=1m
     environment:
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt (siehe .env.example)}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER fehlt (siehe .env.example)}
     networks:
-      - temporal-gs-crawler-network
+      - temporal-backend
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -62,6 +74,7 @@ services:
       start_period: 30s
 
   temporal-admin-tools:
+    <<: *hardening
     image: temporalio/admin-tools:1.31.0
     restart: on-failure:6
     depends_on:
@@ -75,13 +88,14 @@ services:
       - POSTGRES_SEEDS=postgresql
       - SQL_PASSWORD=${POSTGRES_PASSWORD}
     networks:
-      - temporal-gs-crawler-network
+      - temporal-backend
     volumes:
-      - ./temporal/scripts:/scripts
+      - ./temporal/scripts:/scripts:ro
     entrypoint: ["/bin/sh"]
     command: /scripts/setup-postgres.sh
 
   temporal:
+    <<: *hardening
     image: temporalio/server:1.31.0
     depends_on:
       temporal-admin-tools:
@@ -94,10 +108,12 @@ services:
       - POSTGRES_SEEDS=postgresql
       - BIND_ON_IP=0.0.0.0
       - DYNAMIC_CONFIG_FILE_PATH=config/dynamicconfig/development-sql.yaml
+    # Einziger Dienst in beiden Netzen: spricht mit Postgres und bedient Worker und UI
     networks:
-      - temporal-gs-crawler-network
+      - temporal-backend
+      - temporal-frontend
     volumes:
-      - ./temporal/dynamicconfig:/etc/temporal/config/dynamicconfig
+      - ./temporal/dynamicconfig:/etc/temporal/config/dynamicconfig:ro
     ports:
       - 127.0.0.1:${TEMPORAL_PORT:-7233}:7233
     healthcheck:
@@ -108,6 +124,7 @@ services:
       retries: 60
 
   temporal-create-namespace:
+    <<: *hardening
     image: temporalio/admin-tools:1.31.0
     restart: on-failure:5
     depends_on:
@@ -117,9 +134,9 @@ services:
       - TEMPORAL_ADDRESS=temporal:7233
       - DEFAULT_NAMESPACE=default
     networks:
-      - temporal-gs-crawler-network
+      - temporal-frontend
     volumes:
-      - ./temporal/scripts:/scripts
+      - ./temporal/scripts:/scripts:ro
     entrypoint: ["/bin/sh"]
     command: /scripts/create-namespace.sh
 
@@ -133,7 +150,7 @@ services:
       - TEMPORAL_ADDRESS=temporal:7233
       - TEMPORAL_CORS_ORIGINS=http://localhost:3000
     networks:
-      - temporal-gs-crawler-network
+      - temporal-frontend
     ports:
       - 127.0.0.1:${TEMPORAL_UI_PORT:-8080}:8080
 
@@ -141,6 +158,8 @@ volumes:
   postgres-data:
 
 networks:
-  temporal-gs-crawler-network:
-    driver: bridge
-    name: temporal-gs-crawler-network
+  # Datenbank-Netz ohne Internet und ohne Crawler
+  temporal-backend:
+    internal: true
+  # Temporal-API für Worker und UI; Worker brauchen hier Internet zum Crawlen
+  temporal-frontend:

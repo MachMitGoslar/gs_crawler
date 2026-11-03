@@ -32,6 +32,7 @@ async def ensure_schedules(client: Client, crawler_configs: list[CrawlerEntry]):
         )
         spec = ScheduleSpec(
             cron_expressions=config["cron_expressions"],
+            time_zone_name="UTC",  # same as the old cron/scheduler.py, see docs/HARDENING.md
             jitter=timedelta(seconds=30),  # avoid thundering herd
         )
         # Skip a run if the previous one is still active instead of piling up
