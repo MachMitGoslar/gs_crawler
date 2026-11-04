@@ -419,6 +419,8 @@ crawlers:
     env_file:
       - .env
     implementation: custom
+    runtime: temporal
+    worker: freiwilligen
 
   # === ENVIRONMENTAL MONITORING ===
   - id: "035_talsperren"
@@ -663,6 +665,8 @@ crawlers:
     env_file:
       - .env
     implementation: custom
+    runtime: temporal
+    worker: wochenmarkt
     notes: "Fetches next market event and vendor attendances via OAuth client credentials. Requires WOCHENMARKT_CLIENT_ID and WOCHENMARKT_CLIENT_SECRET in .env"
 
 

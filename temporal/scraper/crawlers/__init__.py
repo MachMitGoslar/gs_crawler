@@ -35,7 +35,7 @@ GENERIC: CrawlerEntry = {
 
 # Custom crawlers moved without rewrite: their docker_instances/<id>/ script runs unchanged in its own process.
 # Options: assets (static files next to the script, copied into the output folder), script (file name if not
-# script.py), env (variables only this crawler gets).
+# script.py), env (variables only this crawler gets), secrets (names passed through from the worker).
 SCRIPT_CRAWLERS: dict[str, dict] = {
     "027_erster_freitag": {},
     "045_naturgefahren": {"assets": ["mowas.svg"]},
@@ -53,6 +53,9 @@ SCRIPT_CRAWLERS: dict[str, dict] = {
     "035_talsperren": {"env": {"MPLCONFIGDIR": "/tmp/matplotlib"}},
     "040_hp": {"script": "040-hp.py"},
     "047_bodenwasser": {},
+    # Own workers, each with only its own secret (names only; values come from the worker's environment)
+    "042_freiwilligen": {"secrets": ["FREIWILLIGEN_AGENTUR_API_KEY"]},
+    "070_wochenmarkt": {"secrets": ["WOCHENMARKT_CLIENT_ID", "WOCHENMARKT_CLIENT_SECRET"]},
 }
 
 SCRIPT: CrawlerEntry = {

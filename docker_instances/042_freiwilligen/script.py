@@ -23,9 +23,10 @@ DETAIL_URL_TEMPLATE = (
 INDEX_HTML_FILE = "042_freiwilligenagentur_index.html"
 DETAIL_HTML_FILE = "042_freiwilligenagentur_detail.html"
 INDEX_HTML_URL = f"https://crawler.goslar.app/crawler/042_freiwilligen/{INDEX_HTML_FILE}"
-OUTPUT_DIR = Path("output")
+# OUTPUT_DIR/UI_KIT_DIR setzt der Temporal-Worker; im alten Container bleiben die bisherigen Pfade
+OUTPUT_DIR = Path(os.environ.get("OUTPUT_DIR", "output"))
 SCRIPT_DIR = Path(__file__).resolve().parent
-UI_KIT_DIR = SCRIPT_DIR / "ui-kit"
+UI_KIT_DIR = Path(os.environ.get("UI_KIT_DIR", SCRIPT_DIR / "ui-kit"))
 EXPORT_UI_KIT_FILES = ["goslar-ui.css", "goslar-ui.js"]
 
 

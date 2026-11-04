@@ -314,6 +314,77 @@ services:
         bind:
           create_host_path: false
 
+  crawler_worker_freiwilligen:
+    <<: *hardening
+    image: ghcr.io/machmitgoslar/gs_crawler_temporal_worker:latest
+    build:
+      context: .
+      dockerfile: temporal/scraper/Dockerfile
+      args:
+        VARIANT: base
+    user: "${CRAWLER_UID:?CRAWLER_UID fehlt (siehe .env.example)}:${CRAWLER_GID:?CRAWLER_GID fehlt (siehe .env.example)}"
+    # Nur Frontend-Netz: Temporal-API und Internet, kein Zugriff auf Postgres
+    networks:
+      - temporal-frontend
+    depends_on:
+      temporal:
+        condition: service_healthy
+    environment:
+      - TEMPORAL_HOST=temporal
+      - TEMPORAL_PORT=7233
+      - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
+      - REGISTRY_FILE=/app/crawlers.yaml
+      - WORKER_GROUP=freiwilligen
+      - FREIWILLIGEN_AGENTUR_API_KEY=${FREIWILLIGEN_AGENTUR_API_KEY:?FREIWILLIGEN_AGENTUR_API_KEY fehlt (siehe .env.example)}
+    volumes:
+      - type: bind
+        source: ./crawlers.yaml
+        target: /app/crawlers.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/042_freiwilligen
+        target: /app/output/042_freiwilligen
+        bind:
+          create_host_path: false
+
+  crawler_worker_wochenmarkt:
+    <<: *hardening
+    image: ghcr.io/machmitgoslar/gs_crawler_temporal_worker:latest
+    build:
+      context: .
+      dockerfile: temporal/scraper/Dockerfile
+      args:
+        VARIANT: base
+    user: "${CRAWLER_UID:?CRAWLER_UID fehlt (siehe .env.example)}:${CRAWLER_GID:?CRAWLER_GID fehlt (siehe .env.example)}"
+    # Nur Frontend-Netz: Temporal-API und Internet, kein Zugriff auf Postgres
+    networks:
+      - temporal-frontend
+    depends_on:
+      temporal:
+        condition: service_healthy
+    environment:
+      - TEMPORAL_HOST=temporal
+      - TEMPORAL_PORT=7233
+      - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
+      - REGISTRY_FILE=/app/crawlers.yaml
+      - WORKER_GROUP=wochenmarkt
+      - WOCHENMARKT_CLIENT_ID=${WOCHENMARKT_CLIENT_ID:?WOCHENMARKT_CLIENT_ID fehlt (siehe .env.example)}
+      - WOCHENMARKT_CLIENT_SECRET=${WOCHENMARKT_CLIENT_SECRET:?WOCHENMARKT_CLIENT_SECRET fehlt (siehe .env.example)}
+    volumes:
+      - type: bind
+        source: ./crawlers.yaml
+        target: /app/crawlers.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/070_wochenmarkt
+        target: /app/output/070_wochenmarkt
+        bind:
+          create_host_path: false
+
   postgresql:
     <<: *hardening
     image: postgres:16

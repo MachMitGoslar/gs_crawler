@@ -14,7 +14,8 @@ EVENTS_URL      = "https://external-gateway.hsp.ceconsoft.de/api/external/market
 ATTENDANCES_URL = "https://external-gateway.hsp.ceconsoft.de/api/external/market-events/{id}/attendances"
 
 BASE_URL   = "https://crawler.goslar.app/crawler/070_wochenmarkt"
-OUTPUT_DIR = "/app/output"
+# OUTPUT_DIR/UI_KIT_DIR setzt der Temporal-Worker; im alten Container bleiben die bisherigen Pfade
+OUTPUT_DIR = os.environ.get("OUTPUT_DIR", "/app/output")
 
 DAYS   = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni",
