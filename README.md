@@ -2,17 +2,17 @@
 
 # GS Crawler System
 
-Das GS Crawler System besteht aus Docker Containern, die verschiedene Websites und Datenquellen der Region Goslar automatisiert crawlen und als JSON-Dateien zur Verfügung stellen.
+Das GS Crawler System crawlt automatisiert Websites und Datenquellen der Region Goslar und stellt sie als JSON-Dateien zur Verfügung. Die Crawler laufen als [Temporal](https://temporal.io)-Workflows: Schedules geben den Takt vor, Temporal übernimmt Retries und zeigt jeden Lauf in der UI. Ausgeführt werden sie von wenigen gehärteten Worker-Containern, nach Risiko gruppiert (siehe [docs/HARDENING.md](docs/HARDENING.md)).
 
 ## Quick Start
 
 ```bash
 # Local development
 ./scripts/dev.sh setup    # First-time setup
-./scripts/dev.sh up       # Start containers
+./scripts/dev.sh up       # Start Temporal stack and 068
 ./scripts/dev.sh logs     # View logs
 
-# Health Monitor: http://localhost:5015
+# Temporal UI: http://localhost:8080
 ```
 
 ## Crawler Registry
@@ -25,14 +25,7 @@ To add/modify a crawler:
 3. Commit the changes
 
 <!-- CRAWLER_TABLE_START -->
-**Total Crawlers:** 40 (20 custom containers, 20 config-driven)
-
-### Infrastructure
-_System monitoring and management_
-
-| ID | Name | Type | Schedule | Output Files |
-|:---|:-----|:-----|:---------|:-------------|
-| 000_health_monitor | Health Monitor | flask_monitor | Always running | `-` |
+**Total Crawlers:** 39 (19 custom containers, 20 config-driven)
 
 ### News & Media
 _Local news sources and media outlets_
@@ -134,8 +127,9 @@ _API endpoints and services_
 ```
 crawlers.yaml              <- Single source of truth
      |
-     +-> Health Monitor    <- Reads crawler definitions at runtime
-     +-> compose.yaml      <- Generated via ./scripts/generate-compose.py
+     +-> Temporal workers  <- Read schedule, enabled and worker group at start (mounted)
+     +-> compose.temporal.yaml <- Generated (workers per group) from temporal/compose.template.yaml
+     +-> compose.yaml      <- Generated; only services outside Temporal (068)
      +-> compose.dev.yaml  <- Generated via ./scripts/generate-compose.py
      +-> README.md tables  <- Generated via ./scripts/generate-readme.py
 ```
@@ -144,9 +138,13 @@ crawlers.yaml              <- Single source of truth
 
 | Type | Location | Description |
 |:-----|:---------|:------------|
-| **custom** | `docker_instances/XXX_name/` | Full Dockerfile + custom Python script |
-| **config** | `crawler_configs/simple/` | YAML config for generic scraper |
-| **config** | `crawler_configs/tschuessschule/` | YAML config for nested scraper |
+| **custom** | `docker_instances/XXX_name/` | Own Python script, runs unchanged in the worker of its group |
+| **config** | `crawler_configs/simple/` | YAML config for the generic scraper (worker `generic`) |
+| **config** | `crawler_configs/tschuessschule/` | YAML config for the nested scraper (worker `generic`) |
+
+`runtime: temporal` and `worker: <group>` in `crawlers.yaml` decide where a crawler runs. Worker groups
+(`settings.temporal_workers`): `generic`, `data`, `html`, `media` and one worker per secret (`freiwilligen`,
+`wochenmarkt`). Each worker only sees the output folders and secrets of its own crawlers.
 
 ## Development
 
@@ -155,30 +153,35 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed setup instructions.
 ### Key Commands
 
 ```bash
-./scripts/dev.sh setup        # Build base images locally
-./scripts/dev.sh up           # Start all containers
+./scripts/dev.sh setup        # Output folders, base image of 068
+./scripts/dev.sh up           # Start Temporal stack and 068
 ./scripts/dev.sh down         # Stop all containers
 ./scripts/dev.sh logs         # Follow logs
 ./scripts/dev.sh test         # Run scraper tests
 
 ./scripts/generate-all.sh     # Regenerate compose files and README
+python3 scripts/test-crawler.py <id>   # Run one crawler locally (same activity as the worker)
+./scripts/temporal-smoke-test.sh      # Fresh stack, first run of every crawler
 ```
 
 ### Ports
 
 | Port | Service |
 |:-----|:--------|
-| 5015 | Health Monitor Dashboard |
+| 8080 | Temporal UI (127.0.0.1 only, on the server via SSH tunnel) |
+| 7233 | Temporal API (127.0.0.1 only) |
 | 5016 | Altstadtfest API |
 
 ## Output
 
-Every crawler writes to its own folder `httpdocs/crawler/<id>/` (mounted as `/app/output` in its container, public at `/crawler/<id>/`). Create the folders with `./scripts/init-output-dirs.sh` before `docker compose up`; `scripts/dev.sh` does this automatically. See [docs/HARDENING.md](docs/HARDENING.md).
+Every crawler writes to its own folder `httpdocs/crawler/<id>/` (mounted as `/app/output/<id>` in the worker of its group, public at `/crawler/<id>/`). Create the folders with `./scripts/init-output-dirs.sh` before `docker compose up`; `scripts/dev.sh` does this automatically. See [docs/HARDENING.md](docs/HARDENING.md).
 
 ## CI/CD
 
-- **Build Test:** Validates all containers on push/PR
-- **Daily Health Check:** Runs containers daily and validates output
+- **Build Test (PR):** config crawlers directly, plus a smoke test of the Temporal stack (`scripts/temporal-smoke-test.sh`)
+- **Deploy (main):** builds and pushes the worker images (`gs_crawler_temporal_worker`, `..._media`) and the remaining containers
+- **Daily Health Check:** starts the Temporal stack and checks the first run of every crawler
+- **In production:** the schedule `health-check` checks hourly that all outputs are fresh; a red run lists the stale files
 
 ---
 

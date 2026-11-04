@@ -1,166 +1,82 @@
-# GS Crawler Consolidation Migration Guide
+# Migration auf Temporal
 
-This document describes the migration from 24 individual container images to a consolidated architecture using config-driven generic scrapers.
+Bis Ende 2026 lief jeder Crawler als eigener Container mit eigenem Scheduler (vorher cron). Jetzt laufen alle
+Crawler als [Temporal](https://temporal.io)-Workflows in wenigen Worker-Containern. Die frühere Konsolidierung
+auf den Generic Scraper steht in der Git-History dieser Datei.
 
-## Overview
+## Vorher / Nachher
 
-### Before: 24 Individual Containers
-Each crawler had its own:
-- Docker container
-- Python script
-- Dockerfile
-- CI/CD build job
+| | Vorher | Jetzt |
+|---|---|---|
+| Ausführung | ~22 Container, je einer pro Crawler bzw. Config-Verzeichnis | 6 Worker nach Risiko + Health-Worker (`compose.temporal.yaml`) |
+| Takt | `scheduler.py` im Container, `ENV SCHEDULE` im Dockerfile | Temporal-Schedule pro Crawler, Zeit aus `crawlers.yaml` (UTC) |
+| Fehler | stiller Exit, alte Datei bleibt liegen | Retries mit Backoff, roter Lauf in der Temporal-UI |
+| Überwachung | Health Monitor (Flask, Port 5015) | Schedule `health-check` (Frische aller Ausgaben), Daily Health Check in der CI |
+| Images | ein Image pro Crawler | `gs_crawler_temporal_worker` und `..._media` |
+| Noch Container | – | `068_altstadtfest` (Flask-API, kein Crawler) |
 
-### After: ~12 Containers (50% reduction)
-- **2 Generic scraper containers** handling 9 crawlers via YAML configs
-- **12 Specialized containers** for unique requirements (matplotlib, image processing, etc.)
+Sicherheitsaspekte (Gruppen, Netze, Secrets): [docs/HARDENING.md](docs/HARDENING.md#temporal).
 
-## Architecture
+## Wie ein Crawler auf Temporal läuft
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    Generic Scraper                          │
-│  ┌─────────────────────────────────────────────────────┐   │
-│  │ crawler_configs/simple/          (6 configs)        │   │
-│  │ crawler_configs/tschuessschule/  (3 configs)        │   │
-│  └─────────────────────────────────────────────────────┘   │
-│                          ↓                                  │
-│  ┌─────────────────────────────────────────────────────┐   │
-│  │ base_images/generic_scraper/                         │   │
-│  │ - scraper.py (config-driven scraping engine)         │   │
-│  │ - config_loader.py (YAML parsing, cron generation)   │   │
-│  └─────────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────┘
-
-┌─────────────────────────────────────────────────────────────┐
-│               Specialized Containers                        │
-│  - 000_health_monitor (Flask dashboard)                     │
-│  - 001_senioren (XML/RSS generation)                        │
-│  - 002_ferienpass (PHP API fetcher)                         │
-│  - 019_was_app (high-frequency, 3-min interval)             │
-│  - 032_webcams_goslar (GIF generation)                      │
-│  - 033_goslar24-7 (SQLite + time-series GIF)                │
-│  - 035_talsperren (requests + matplotlib)                   │
-│  - 045_naturgefahren (requests + BeautifulSoup)             │
-│  - 047_bodenwasser (image annotation)                       │
-│  - 068_altstadtfest (Flask stateful API)                    │
-└─────────────────────────────────────────────────────────────┘
-```
-
-## Migrated Crawlers
-
-| Original Container | Config File | Status |
-|-------------------|-------------|--------|
-| 002_gz | simple/002_gz.yaml | ✅ Migrated |
-| 041_immenrode | simple/041_immenrode.yaml | ✅ Migrated |
-| 044_wiedelah | simple/044_wiedelah.yaml | ✅ Migrated |
-| 048_jerstedt | simple/048_jerstedt.yaml | ✅ Migrated |
-| 051_vhs | simple/051_vhs.yaml | ✅ Migrated |
-| 052_vhs_kinderuni | simple/052_vhs_kinderuni.yaml | ✅ Migrated |
-| 050_tschuessschule_studium | tschuessschule/050_tschuessschule_studium.yaml | ✅ Migrated |
-| 053_tschuessschule_praktikum | tschuessschule/053_tschuessschule_praktikum.yaml | ✅ Migrated |
-| 054_tschuessschule_ausbildung | tschuessschule/054_tschuessschule_ausbildung.yaml | ✅ Migrated |
-
-## Local Development
-
-### Test a single config
-```bash
-./scripts/test-scraper-local.sh 002_gz
-```
-
-### Test all configs
-```bash
-./scripts/test-all-configs.sh
-```
-
-### Build generic scraper image
-```bash
-./scripts/build-generic-scraper.sh
-```
-
-### Run consolidated stack
-```bash
-./scripts/run-consolidated.sh up
-./scripts/run-consolidated.sh logs
-./scripts/run-consolidated.sh down
-```
-
-### Add a new crawler
-```bash
-./scripts/add-crawler.sh
-```
-
-## Config File Format
+In `crawlers.yaml`:
 
 ```yaml
-id: "002_gz"
-name: "Goslarsche Zeitung"
-
-url: "https://www.goslarsche.de/lokales/Goslar"
-base_url: "https://www.goslarsche.de/lokales/Goslar"
-
-schedule: "0 * * * *"  # Cron format
-run_on_start: true
-
-selectors:
-  container: "article.StoryPreviewBox"
-
-  title:
-    selector: "h2.article-heading a"
-    attribute: "text"
-
-  description:
-    selector: "div.article-preview"
-    attribute: "text"
-
-  image_url:
-    selector: "div.PictureContainer img"
-    attribute: "src"
-    prefix: "https://example.com"  # Optional URL prefix
-
-  call_to_action_url:
-    selector: "h2.article-heading a"
-    attribute: "href"
-
-output:
-  single:
-    enabled: true
-    filename: "002_goslarsche.json"
-    cta_override: "https://crawler.goslar.app/crawler/002_goslarsche-alle.json"
-
-  all:
-    enabled: true
-    filename: "002_goslarsche-alle.json"
-
-selection:
-  strategy: "first"  # first, random, or latest
+  - id: "027_erster_freitag"
+    schedule: "0 9 * * *"
+    expected_files:
+      - "027_erster_freitag/027-erster-freitag.json"
+    implementation: custom
+    runtime: temporal     # sonst: eigener Container (nur mit Dockerfile)
+    worker: data          # Gruppe aus settings.temporal_workers
 ```
 
-## CI/CD Improvements
+- **Config-Crawler** (`implementation: config`) laufen im Worker `generic` als `GenericScraperWorkflow`
+  (`scrape_config` → `scrape_page` → `save_output`). Retries optional per `retry:` in der Config-YAML.
+- **Eigene Crawler** laufen unverändert als `ScriptCrawlerWorkflow`: die Activity startet
+  `docker_instances/<id>/script.py` in einem eigenen Prozess mit minimaler Umgebung (`OUTPUT_DIR`, `UI_KIT_DIR`,
+  eigene Secrets) und prüft danach, ob die `expected_files` neu geschrieben wurden. Optionen pro Crawler
+  (Dateiname, Assets, Umgebung, Secrets) stehen in `SCRIPT_CRAWLERS` in `temporal/scraper/crawlers/__init__.py`.
+- Beim Start gleicht jeder Worker die Schedules seiner Gruppe mit `crawlers.yaml` ab: anlegen, Zeit ändern,
+  bei `enabled: false` pausieren (eine Pause aus der UI bleibt bestehen), Schedules nicht mehr vorhandener
+  Crawler löschen, hängende Läufe nach einem Gruppenwechsel beenden.
 
-### Test Workflow (PR)
-- Single-platform builds (AMD64 only) - 50% faster
-- Python-only testing for config changes (no Docker needed)
-- Conditional base image builds
+Nach Änderungen an `crawlers.yaml`: `./scripts/generate-all.sh`, dann die betroffenen Worker neu starten.
 
-### Deploy Workflow (main)
-- Conditional base image builds (only when changed)
-- Separate job for generic scraper image
-- Multi-platform builds only for production
+## Umstellung auf dem Server
 
-## Rollback Plan
+Einmalig, als Hosting-User:
 
-The original containers remain in `docker_instances/` and can be used via:
 ```bash
-docker compose -f compose.dev.yaml up
+git pull
+# .env ergänzen: POSTGRES_USER, POSTGRES_PASSWORD (neu), CRAWLER_UID/GID und Secrets wie bisher (siehe .env.example)
+./scripts/init-output-dirs.sh
+
+# alte Crawler-Container stoppen und entfernen; compose.yaml enthält nur noch 068
+docker compose pull && docker compose up -d --remove-orphans
+
+# Temporal-Stack starten: Postgres, Temporal, UI, Worker
+docker compose -f compose.temporal.yaml pull
+docker compose -f compose.temporal.yaml up -d --remove-orphans
 ```
 
-## Next Steps (Future Consolidation)
+Danach läuft jeder Crawler einmal sofort (neue Schedules werden beim Anlegen einmal ausgelöst) und dann nach
+seinem Takt. Kontrolle über die Temporal-UI per SSH-Tunnel:
 
-Candidates for future config-driven migration:
-- 014_kunst_in_ar (complex but possible)
-- 027_erster_freitag (date logic)
-- 031_goslarer_geschichten (date parsing)
-- 040_hp (straightforward)
-- 042_freiwilligen (paginated)
-- 056_serviceportal (random taglines)
+```bash
+ssh -L 8080:127.0.0.1:8080 <server>     # dann http://localhost:8080
+```
+
+Hinweise:
+- `033_goslar24-7`: die SQLite-Datenbank startet im neuen Volume leer, die GIFs füllen sich in den nächsten Stunden.
+- `httpdocs/crawler/000_health_monitor/` wird nicht mehr geschrieben und kann weg.
+- Geänderte Ausgaben für Konsumenten: `031` schreibt `031-goslarer_geschichten_card.json` und
+  `031-goslarer_geschichten_index.json` (vorher `031-goslarer_geschichten.json`), `019` zusätzlich
+  `019_was_app_alle.json`.
+- `072_karriere` speichert keine SVG-Logos mehr; alte SVGs in `072_logos/` löscht der nächste Lauf.
+
+## Rückweg
+
+Ein Crawler kann einzeln zurück in einen eigenen Container: `runtime`/`worker` entfernen, wieder ein Dockerfile
+in `docker_instances/<id>/` anlegen, `./scripts/generate-all.sh`. Der Worker löscht beim nächsten Start dessen
+Schedule. Die alten Dockerfiles stehen in der Git-History.
