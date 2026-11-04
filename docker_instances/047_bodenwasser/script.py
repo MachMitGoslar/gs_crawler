@@ -9,7 +9,8 @@ import imageio
 
 # URLs und Zielverzeichnis
 gif_url = "https://files.ufz.de/~drought/nFK_0_25_daily_n14.gif"
-output_dir = "output"
+# OUTPUT_DIR setzt der Temporal-Worker; im alten Container bleibt der bisherige Pfad
+output_dir = os.environ.get("OUTPUT_DIR", "output")
 os.makedirs(output_dir, exist_ok=True)
 
 # Dateipfade

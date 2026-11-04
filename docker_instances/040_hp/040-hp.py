@@ -12,7 +12,8 @@ from helpers import ensure_directory_exists
 # === NEUE QUELLE: Harzer Panorama ===
 
 url = "https://www.panorama-am-sonntag.de/"
-FILE_PATH = "./output/040_hp.json"
+# OUTPUT_DIR setzt der Temporal-Worker; im alten Container bleibt der bisherige Pfad
+FILE_PATH = os.path.join(os.environ.get("OUTPUT_DIR", "./output"), "040_hp.json")
 ensure_directory_exists(FILE_PATH);
 
 response = requests.get(url)

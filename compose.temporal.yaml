@@ -259,6 +259,61 @@ services:
         bind:
           create_host_path: false
 
+  crawler_worker_media:
+    <<: *hardening
+    image: ghcr.io/machmitgoslar/gs_crawler_temporal_worker_media:latest
+    build:
+      context: .
+      dockerfile: temporal/scraper/Dockerfile
+      args:
+        VARIANT: media
+    user: "${CRAWLER_UID:?CRAWLER_UID fehlt (siehe .env.example)}:${CRAWLER_GID:?CRAWLER_GID fehlt (siehe .env.example)}"
+    # Nur Frontend-Netz: Temporal-API und Internet, kein Zugriff auf Postgres
+    networks:
+      - temporal-frontend
+    depends_on:
+      temporal:
+        condition: service_healthy
+    environment:
+      - TEMPORAL_HOST=temporal
+      - TEMPORAL_PORT=7233
+      - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
+      - REGISTRY_FILE=/app/crawlers.yaml
+      - WORKER_GROUP=media
+    volumes:
+      - type: bind
+        source: ./crawlers.yaml
+        target: /app/crawlers.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/019_was_app
+        target: /app/output/019_was_app
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/032_webcams_goslar
+        target: /app/output/032_webcams_goslar
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/033_goslar24-7
+        target: /app/output/033_goslar24-7
+        bind:
+          create_host_path: false
+      - gs_033_data:/data
+      - type: bind
+        source: ./httpdocs/crawler/040_hp
+        target: /app/output/040_hp
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/047_bodenwasser
+        target: /app/output/047_bodenwasser
+        bind:
+          create_host_path: false
+
   postgresql:
     <<: *hardening
     image: postgres:16
@@ -369,6 +424,7 @@ services:
 
 volumes:
   postgres-data:
+  gs_033_data:
 
 networks:
   # Datenbank-Netz ohne Internet und ohne Crawler

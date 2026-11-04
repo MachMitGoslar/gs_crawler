@@ -33,19 +33,27 @@ GENERIC: CrawlerEntry = {
 }
 
 
-# Custom crawlers moved without rewrite: their docker_instances/<id>/script.py runs unchanged in its own process.
-# Value: static files next to script.py that belong into the output folder.
-SCRIPT_CRAWLERS: dict[str, list[str]] = {
-    "027_erster_freitag": [],
-    "045_naturgefahren": ["mowas.svg"],
-    "073_busflotte": [],
+# Custom crawlers moved without rewrite: their docker_instances/<id>/ script runs unchanged in its own process.
+# Options: assets (static files next to the script, copied into the output folder), script (file name if not
+# script.py), env (variables only this crawler gets).
+SCRIPT_CRAWLERS: dict[str, dict] = {
+    "027_erster_freitag": {},
+    "045_naturgefahren": {"assets": ["mowas.svg"]},
+    "073_busflotte": {},
     # html group: these scripts copy their templates, images and the UI kit themselves
-    "004_zufaellig-nix-vor": [],
-    "046_bio_stadt_goslar": [],
-    "056_serviceportal": [],
-    "060_defi_kataster": [],
-    "072_karriere": [],
-    "080_bereitschaftsdienste": [],
+    "004_zufaellig-nix-vor": {},
+    "046_bio_stadt_goslar": {},
+    "056_serviceportal": {},
+    "060_defi_kataster": {},
+    "072_karriere": {},
+    "080_bereitschaftsdienste": {},
+    # media group: decode external images
+    "019_was_app": {"script": "019_was_app.py"},
+    "032_webcams_goslar": {},
+    "033_goslar24-7": {"env": {"DB_PATH": "/data/webcam_images.db"}},
+    "035_talsperren": {"env": {"MPLCONFIGDIR": "/tmp/matplotlib"}},
+    "040_hp": {"script": "040-hp.py"},
+    "047_bodenwasser": {},
 }
 
 SCRIPT: CrawlerEntry = {
@@ -64,6 +72,6 @@ def scheduled_run(crawler: RegistryCrawler) -> ScheduledRun:
         return {"entry": GENERIC, "args": [workflow_input], "run_on_start": run_on_start}
     # Custom crawlers ran once on container start before (RUN_ON_START of the old scheduler.py)
     if crawler.id in SCRIPT_CRAWLERS:
-        script_input = ScriptInput(crawler.id, crawler.expected_files, SCRIPT_CRAWLERS[crawler.id])
+        script_input = ScriptInput(crawler.id, crawler.expected_files, **SCRIPT_CRAWLERS[crawler.id])
         return {"entry": SCRIPT, "args": [script_input], "run_on_start": True}
     return {"entry": CRAWLERS[crawler.id], "args": [], "run_on_start": True}

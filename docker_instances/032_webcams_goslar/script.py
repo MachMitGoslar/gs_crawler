@@ -26,7 +26,8 @@ for url in urls:
 
 # GIF-Pfad festlegen
 gif_filename = "032_webcams.gif"
-savemepath = "output/"
+# OUTPUT_DIR setzt der Temporal-Worker; im alten Container bleibt der bisherige Pfad
+savemepath = os.environ.get("OUTPUT_DIR", "output/")
 output_path = os.path.join(savemepath, gif_filename)
 img_url_path = "https://crawler.goslar.app/crawler/032_webcams_goslar/"
 

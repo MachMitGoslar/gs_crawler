@@ -141,6 +141,8 @@ crawlers:
     expected_files:
       - "040_hp/040_hp.json"
     implementation: custom
+    runtime: temporal
+    worker: media
 
   # === EVENTS ===
 
@@ -185,6 +187,8 @@ crawlers:
     expected_files:
       - "019_was_app/019_was_app.json"
     implementation: custom
+    runtime: temporal
+    worker: media
 
   - id: "027_erster_freitag"
     name: "Erster Freitag Events"
@@ -428,6 +432,8 @@ crawlers:
     enabled: false
     disabled_reason: "Wartet auf Antwort der Harzwasserwerke zur Nutzung des internen Theme-Endpoints (barrageDataCall.php)."
     implementation: custom
+    runtime: temporal
+    worker: media
 
   - id: "045_naturgefahren"
     name: "Naturgefahren Monitor"
@@ -473,6 +479,8 @@ crawlers:
       - "047_bodenwasser/047_bodenwasser.json"
       - "047_bodenwasser/047_bodenwasser.gif"
     implementation: custom
+    runtime: temporal
+    worker: media
 
   # === EDUCATION ===
   - id: "050_tschuessschule_studium"
@@ -562,6 +570,8 @@ crawlers:
       - "032_webcams_goslar/032_webcams_goslar.json"
       - "032_webcams_goslar/032_webcams.gif"
     implementation: custom
+    runtime: temporal
+    worker: media
 
   - id: "033_goslar24-7"
     name: "Goslar24-7 Webcams"
@@ -578,6 +588,8 @@ crawlers:
     volumes:
       - gs_033_data:/data
     implementation: custom
+    runtime: temporal
+    worker: media
 
   - id: "056_serviceportal"
     name: "Serviceportal Goslar"

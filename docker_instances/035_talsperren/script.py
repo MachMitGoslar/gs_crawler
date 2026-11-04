@@ -16,7 +16,8 @@ url = f"{base_url}/infoservice/aktuelle-talsperrendaten/"
 barrage_api = f"{base_url}/wp-content/themes/Avada-Child-Theme/barrageData/barrageDataCall.php"
 talis_prefix = f"{base_url}/talis/"
 # /app/output ist das eigene Ausgabeverzeichnis dieses Crawlers (öffentlich unter /crawler/035_talsperren/)
-output_path = "output"
+# OUTPUT_DIR setzt der Temporal-Worker; im alten Container bleibt der bisherige Pfad
+output_path = os.environ.get("OUTPUT_DIR", "output")
 export_jsonfile = "035-talsperren_alle.json"
 export_indexfile = "035-talsperren_index.json"
 image_base = "https://crawler.goslar.app/crawler/035_talsperren"

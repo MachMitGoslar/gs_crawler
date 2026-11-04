@@ -46,30 +46,7 @@ services:
       - "5015:5000"
     container_name: gs_health_monitor
 
-  # === NEWS & MEDIA ===
-  gs_compiler_040_hp:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_040_hp:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/040_hp
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_040_hp
-
   # === EVENTS ===
-  gs_compiler_019_was_app:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_019_was_app:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/019_was_app
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_019_was_app
-
   gs_compiler_070_wochenmarkt:
     <<: *crawler-defaults
     image: ghcr.io/machmitgoslar/gs_crawler_070_wochenmarkt:latest
@@ -97,42 +74,6 @@ services:
       - .env
     container_name: gs_compiler_042_freiwilligen
 
-  # === ENVIRONMENTAL MONITORING ===
-  gs_compiler_047_bodenwasser:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_047_bodenwasser:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/047_bodenwasser
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_047_bodenwasser
-
-  # === SPECIALIZED ===
-  gs_compiler_032_webcams_goslar:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_032_webcams_goslar:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/032_webcams_goslar
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_032_webcams_goslar
-
-  gs_compiler_033_goslar24-7:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_033_goslar24-7:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/033_goslar24-7
-        target: /app/output
-        bind:
-          create_host_path: false
-      - gs_033_data:/data
-    container_name: gs_compiler_033_goslar_24-7
-
   # === API SERVICES ===
   gs_compiler_068_altstadtfest:
     <<: *crawler-defaults
@@ -140,6 +81,3 @@ services:
     ports:
       - "5016:5000"
     container_name: gs_compiler_068_altstadtfest
-
-volumes:
-  gs_033_data:

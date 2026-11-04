@@ -18,7 +18,8 @@ def slugify_url(url):
     return url.split("/")[-1].replace(".jpg", "").replace("-", "_")
 
 def create_gif_from_db_images():
-    output_dir = "output"
+    # OUTPUT_DIR setzt der Temporal-Worker; im alten Container bleibt es output
+    output_dir = os.environ.get("OUTPUT_DIR", "output")
     img_url_path = "https://crawler.goslar.app/crawler/033_goslar24-7/"
     os.makedirs(output_dir, exist_ok=True)
 

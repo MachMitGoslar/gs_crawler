@@ -8,7 +8,8 @@ import json
 from helpers import ensure_directory_exists
 # Pfade
 script_dir = os.path.dirname(os.path.abspath(__file__))
-output_path = os.path.join(script_dir, "output", "019_was_app.json")
+# OUTPUT_DIR setzt der Temporal-Worker; im alten Container bleibt der bisherige Pfad
+output_path = os.path.join(os.environ.get("OUTPUT_DIR", os.path.join(script_dir, "output")), "019_was_app.json")
 ensure_directory_exists(output_path)
 
 # === MACHMIT.WASAPP ===
