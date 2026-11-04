@@ -108,11 +108,11 @@ Das GS Crawler System besteht aus 24 Docker Containern, die verschiedene Website
 - **Quelle:** https://kunst-in-ar.de/crawler.html
 - **Output:** `014_kunst_in_ar.json`
 
-#### 031_goslarer_geschichten - Goslarer Geschichten
-- **Container:** `gs_compiler_031_goslarer_geschichten`
+#### 031_goslarer_geschichten - Goslarer Stadtgeschichten
+- **Laufzeit:** Temporal-Worker `data` (vorher Container `gs_compiler_031_goslarer_geschichten`)
 - **Cron:** `0 9 * * *` (täglich um 09:00 Uhr)
-- **Aufgabe:** Forum-Beiträge zu Goslarer Geschichten
-- **Quelle:** https://www.goslarer-geschichten.de/forum.php
+- **Aufgabe:** Neueste Ausgabe der Mitgliederzeitschrift „Stadtgeschichten“ des Geschichtsvereins Goslar (das frühere Forum ist offline)
+- **Quelle:** https://geschichtsvereingoslar.de/Stadtgeschichten/
 - **Output:** `031_goslarer_geschichten.json`
 
 ### 🏘️ Gemeinde & Lokales

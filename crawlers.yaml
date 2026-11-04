@@ -380,10 +380,10 @@ crawlers:
 
   # === COMMUNITY & VOLUNTEERING ===
   - id: "031_goslarer_geschichten"
-    name: "Goslarer Geschichten"
+    name: "Goslarer Stadtgeschichten"
     category: community
-    type: "Forum Crawler"
-    source: "https://www.goslarer-geschichten.de/forum.php"
+    type: "Magazine Feed"
+    source: "https://geschichtsvereingoslar.de/Stadtgeschichten/"
     schedule: "0 9 * * *"
     schedule_human: "Täglich 09:00"
     expected_files:

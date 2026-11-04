@@ -1,94 +1,81 @@
+"""Neueste Ausgabe der "Stadtgeschichten" des Geschichtsvereins Goslar als Card-JSON.
+
+Das frühere Forum auf goslarer-geschichten.de ist offline (forum.php liefert 404),
+die Mitgliederzeitschrift erscheint auf geschichtsvereingoslar.de.
+"""
+import json
+import os
+import re
+import sys
+from datetime import datetime, timezone
+from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
+
 import requests
 from bs4 import BeautifulSoup
-import random
-import json
-from datetime import datetime
-import locale
-import os
-from datetime import date, timedelta
 
-# Optional: Deutsches Datumsformat setzen (z. B. für "April")
-try:
-    locale.setlocale(locale.LC_TIME, "de_DE.UTF-8")
-except:
-    pass  # ignorieren, wenn z. B. Windows ohne Locale
-
-# Zielseite
-url = "https://www.goslarer-geschichten.de/forum.php"
-base_url = "https://www.goslarer-geschichten.de"
+url = "https://geschichtsvereingoslar.de/Stadtgeschichten/"
 image_url = "https://machmit.goslar.de/fileadmin/media-machmit/goslar-app/einmarsch.gif"
 export_jsonfile = "031-goslarer_geschichten.json"
+headers = {"User-Agent": "Mozilla/5.0 (compatible; GS-Crawler/1.0; +https://goslar.app)"}
 
-# HTML abrufen
-response = requests.get(url)
-soup = BeautifulSoup(response.text, "html.parser")
-
-# Ausgabe-Ordner
 # OUTPUT_DIR setzt der Temporal-Worker; im alten Container bleibt es output/
 output_dir = os.environ.get("OUTPUT_DIR", "output/")
+
+
+def pdf_link(href):
+    """Link zum PDF, das im Browser öffnet: ohne cdp=a (erzwingt den Download)."""
+    parts = urlsplit(urljoin(url, href))
+    query = [(k, v) for k, v in parse_qsl(parts.query) if k != "cdp"]
+    return urlunsplit(parts._replace(query=urlencode(query)))
+
+
+def upload_time(href):
+    """Die CMS-Links tragen den Upload-Zeitpunkt als Hex-Millisekunden im Parameter _=."""
+    stamp = dict(parse_qsl(urlsplit(href).query)).get("_")
+    try:
+        return datetime.fromtimestamp(int(stamp, 16) / 1000, timezone.utc).astimezone()
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
+response = requests.get(url, headers=headers, timeout=30)
+response.raise_for_status()
+soup = BeautifulSoup(response.text, "html.parser")
+
+# Jede Ausgabe steht doppelt im Download-Widget (breite und schmale Variante), die schmale reicht
+ausgaben = {}
+for widget in soup.select("div.cm-download-widget.widget-small"):
+    titel = widget.find("b")
+    link = widget.find("a", href=re.compile(r"\.pdf", re.I))
+    match = re.search(r"Nr\.\s*(\d+)", titel.get_text()) if titel else None
+    if not (match and link):
+        continue
+    ausgabe = re.search(r"Ausgabe\s+\d+/\d{4}", widget.get_text(" "))
+    ausgaben[int(match.group(1))] = {
+        "titel": titel.get_text(strip=True),
+        "ausgabe": ausgabe.group(0) if ausgabe else "",
+        "href": link["href"],
+    }
+
+if not ausgaben:
+    # Seitenstruktur hat sich geändert: Fehler statt alter Datei, damit der Lauf rot wird
+    sys.exit("❌ Keine Ausgaben gefunden (div.cm-download-widget.widget-small)")
+
+nr = max(ausgaben)
+neueste = ausgaben[nr]
+published = upload_time(neueste["href"]) or datetime.now()
+
+eintrag = {
+    "title": neueste["titel"],
+    "description": " – ".join(filter(None, [neueste["ausgabe"], "Mitgliederzeitschrift des Geschichtsvereins Goslar"])),
+    "image_url": image_url,
+    "call_to_action_url": pdf_link(neueste["href"]),
+    "published_at": published.strftime("%Y-%m-%dT%H:%M"),
+}
+
 os.makedirs(output_dir, exist_ok=True)
+with open(os.path.join(output_dir, export_jsonfile), "w", encoding="utf-8") as f:
+    json.dump(eintrag, f, ensure_ascii=False, indent=2)
 
-# Tabelle mit class="blockbody" finden
-table = soup.find("table", class_="blockbody")
-if not table:
-    print("❌ Tabelle nicht gefunden.")
-    exit()
-
-# Alle Datenzeilen (ohne Überschrift)
-rows = table.find_all("tr")[1:]
-
-eintraege = []
-
-for row in rows:
-    cols = row.find_all("td")
-    if len(cols) >= 4:
-        # Spalte 1: <a> Text + Link
-        link_tag = cols[1].find("a")
-        if not link_tag:
-            continue  # Überspringen, wenn kein Link
-        beschreibung = link_tag.get_text(strip=True)
-        link_url = link_tag.get("href", "").strip()
-        if link_url.startswith("/"):
-            link_url = base_url + link_url
-
-        # Spalte 4: Datum & Uhrzeit
-        datum_raw = cols[2].get_text(strip=True).replace("Letzter Beitrag: ", "")
-
-        if datum_raw[:5] == "Heute":
-            heute_str = date.today().strftime("%d.%m.%Y")
-            datum_raw = datum_raw.replace("Heute", heute_str)
-        elif datum_raw[:7] == "Gestern":
-            heute_str = date.today().strftime("%d.%m.%Y")
-            heute_str = datetime.strptime(heute_str, "%d.%m.%Y") - timedelta(days=1)
-            heute_str = heute_str.strftime("%d.%m.%Y")
-            datum_raw = datum_raw.replace("Gestern", heute_str)
-
-        kurz = datum_raw[:15]  # ergibt "09.05.202515:31"
-    
-        dt = datetime.strptime(kurz, "%d.%m.%Y%H:%M")
-
-        try:            
-            # Ausgabeformat: ISO 8601
-            published_at = dt.strftime("%Y-%m-%dT%H:%M")
-        except Exception:
-            published_at = datetime.now().strftime("%Y-%m-%dT%H:%M")  # Fallback
-
-        eintraege.append({
-            "title": "Goslarer Geschichten – Forum",
-            "description": beschreibung,
-            "image_url": image_url,
-            "call_to_action_url": link_url,
-            "published_at": published_at
-        })
-
-# Zufälligen Eintrag wählen
-if eintraege:
-    eintrag = random.choice(eintraege)
-
-    with open(os.path.join(output_dir, export_jsonfile), "w", encoding="utf-8") as f:
-        json.dump(eintrag, f, ensure_ascii=False, indent=2)
-
-    print("✅ Zufälliger Eintrag gespeichert:")
-    print(json.dumps(eintrag, ensure_ascii=False, indent=2))
-else:
-    print("❌ Keine gültigen Datenzeilen gefunden.")
+print(f"✅ Neueste von {len(ausgaben)} Ausgaben gespeichert:")
+print(json.dumps(eintrag, ensure_ascii=False, indent=2))

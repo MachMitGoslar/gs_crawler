@@ -77,7 +77,7 @@ _Community organizations and volunteer opportunities_
 
 | ID | Name | Type | Schedule | Output Files |
 |:---|:-----|:-----|:---------|:-------------|
-| 031_goslarer_geschichten | Goslarer Geschichten | Forum Crawler | Täglich 09:00 | `031_goslarer_geschichten/031-goslarer_geschicht...` |
+| 031_goslarer_geschichten | Goslarer Stadtgeschichten | Magazine Feed | Täglich 09:00 | `031_goslarer_geschichten/031-goslarer_geschicht...` |
 | 042_freiwilligen | Freiwilligenagentur | Volunteer Portal | 2x täglich (02:00, 14:00) | `042_freiwilligen/ui-kit/goslar-ui.css, 042_frei...` |
 
 ### Environmental Monitoring
