@@ -105,132 +105,70 @@ def test_config_crawler(crawler, venv_python):
         return False, str(e)
 
 
-def get_base_image_requirements(docker_dir):
-    """Determine requirements file based on Dockerfile base image."""
-    dockerfile = docker_dir / "Dockerfile"
-    if not dockerfile.exists():
-        return None
+TEMPORAL_SCRAPER_DIR = PROJECT_ROOT / "temporal" / "scraper"
+TEMPORAL_VENV = TEMPORAL_SCRAPER_DIR / ".venv-test"
 
-    try:
-        content = dockerfile.read_text()
-        if "python_basic_crawler" in content:
-            return PROJECT_ROOT / "base_images" / "python_basic_crawler" / "requirements.txt"
-        elif "flask_monitor" in content:
-            return PROJECT_ROOT / "base_images" / "flask_monitor" / "requirements.txt"
-        elif "generic_scraper" in content:
-            return PROJECT_ROOT / "base_images" / "generic_scraper" / "requirements.txt"
-    except Exception:
-        pass
+# Runs one crawler exactly like a Temporal worker does: the run_script activity with the same
+# environment, timeout, secret handling and output check, only outside of Temporal.
+RUN_ACTIVITY = """
+import sys
+from temporalio.testing import ActivityEnvironment
+from crawlers import scheduled_run
+from runtime.registry import load_registry
+crawler = next(c for c in load_registry() if c.id == sys.argv[1])
+ActivityEnvironment().run(scheduled_run(crawler)["entry"]["activities"][0], *scheduled_run(crawler)["args"])
+"""
 
-    return None
+
+def get_temporal_python():
+    """venv with the worker requirements (base and media), shared by all custom crawler tests."""
+    python_path = TEMPORAL_VENV / "bin" / "python"
+    if not python_path.exists():
+        print(f"{Colors.YELLOW}Creating venv for the Temporal worker code...{Colors.RESET}")
+        subprocess.run([sys.executable, "-m", "venv", str(TEMPORAL_VENV)], check=True)
+        for requirements in ("requirements.txt", "requirements-media.txt"):
+            subprocess.run([str(python_path), "-m", "pip", "install", "-q", "-r",
+                            str(TEMPORAL_SCRAPER_DIR / requirements)], check=True)
+    return python_path
 
 
 def test_custom_crawler(crawler):
-    """Test a custom container crawler by running its script directly."""
+    """Test a custom crawler by running its script through the worker's run_script activity."""
     crawler_id = crawler['id']
+    if crawler.get('runtime') != 'temporal':
+        return None, "Dienst ausserhalb von Temporal, kein Crawler-Lauf (skip)"
 
-    # Special case for ferienpass
-    if crawler_id == '002_ferienpass':
-        docker_dir = PROJECT_ROOT / "docker_instances" / "002_ferienpass"
-    else:
-        docker_dir = PROJECT_ROOT / "docker_instances" / crawler_id
-
-    if not docker_dir.exists():
-        return False, f"Directory not found: {docker_dir}"
-
-    script_path = docker_dir / "script.py"
-    if not script_path.exists():
-        # Check for alternative scripts
-        for alt in ["app.py", "main.py"]:
-            alt_path = docker_dir / alt
-            if alt_path.exists():
-                script_path = alt_path
-                break
-        else:
-            return None, "No Python script found (skip)"
-
-    # Check for requirements - local first, then base image
-    requirements_path = docker_dir / "requirements.txt"
-    if not requirements_path.exists():
-        requirements_path = get_base_image_requirements(docker_dir)
-
-    venv_path = docker_dir / ".venv"
-
-    venv_python = venv_path / "bin" / "python"
-
-    if requirements_path and requirements_path.exists():
-        # Check if venv exists and is complete
-        if not venv_python.exists():
-            print(f"  {Colors.YELLOW}Creating venv for {crawler_id}...{Colors.RESET}")
-            try:
-                # Remove incomplete venv if exists
-                if venv_path.exists():
-                    import shutil
-                    shutil.rmtree(venv_path)
-                subprocess.run([sys.executable, "-m", "venv", str(venv_path)], check=True)
-                subprocess.run([
-                    str(venv_python), "-m", "pip", "install", "-q", "-r", str(requirements_path)
-                ], check=True, capture_output=True)
-            except Exception as e:
-                return False, f"Failed to create venv: {e}"
-        python_path = str(venv_python)
-    elif venv_python.exists():
-        # Use existing complete venv
-        python_path = str(venv_python)
-    else:
-        python_path = sys.executable
-
+    TEST_OUTPUT_DIR.mkdir(exist_ok=True)
+    (TEST_OUTPUT_DIR / crawler_id).mkdir(exist_ok=True)
     env = os.environ.copy()
-    env['OUTPUT_DIR'] = str(TEST_OUTPUT_DIR)
-
-    # Many custom scripts use hardcoded ./output/ path. Im Container ist das der eigene
-    # Ordner des Crawlers (httpdocs/crawler/<id>), daher Symlink auf test_output/<id>.
-    local_output = docker_dir / "output"
-    symlink_created = False
-    if local_output.is_symlink() and local_output.resolve() == TEST_OUTPUT_DIR.resolve():
-        local_output.unlink()
-    if not local_output.exists():
-        try:
-            crawler_output = TEST_OUTPUT_DIR / docker_dir.name
-            crawler_output.mkdir(parents=True, exist_ok=True)
-            local_output.symlink_to(crawler_output)
-            symlink_created = True
-        except Exception:
-            pass
+    env.update({
+        "REGISTRY_FILE": str(REGISTRY_FILE),
+        "SCRIPTS_ROOT": str(PROJECT_ROOT / "docker_instances"),
+        "OUTPUT_ROOT": str(TEST_OUTPUT_DIR),
+        "DATA_ROOT": str(TEST_OUTPUT_DIR / "_data"),
+        "UI_KIT_DIR": str(PROJECT_ROOT / "base_images" / "python_basic_crawler"),
+        "SCRIPT_PYTHONPATH": str(PROJECT_ROOT / "base_images" / "python_basic_crawler"),
+        "PYTHONPATH": str(GENERIC_SCRAPER_DIR),
+    })
+    (TEST_OUTPUT_DIR / "_data").mkdir(exist_ok=True)
 
     try:
         result = subprocess.run(
-            [python_path, str(script_path)],
-            cwd=str(docker_dir),
+            [str(get_temporal_python()), "-c", RUN_ACTIVITY, crawler_id],
+            cwd=str(TEMPORAL_SCRAPER_DIR),
             env=env,
             capture_output=True,
             text=True,
-            timeout=180
+            timeout=600,
         )
-
-        if result.returncode != 0:
-            error_msg = result.stderr or result.stdout
-            return False, error_msg[:500]
-
-        # Check if expected files were created
-        expected_files = crawler.get('expected_files', [])
-        if expected_files:
-            found = 0
-            for f in expected_files:
-                # Check both test_output and local output dir
-                if (TEST_OUTPUT_DIR / f).exists():
-                    found += 1
-                elif (local_output / f).exists():
-                    found += 1
-            if found == 0:
-                return False, "No expected output files created"
-
-        return True, "Success"
-
     except subprocess.TimeoutExpired:
-        return False, "Timeout after 180 seconds"
-    except Exception as e:
-        return False, str(e)
+        return False, "Timeout after 600 seconds"
+
+    if result.returncode != 0:
+        # The last line holds the ApplicationError of the activity (secrets already redacted)
+        lines = (result.stderr or result.stdout).strip().splitlines()
+        return False, lines[-1] if lines else f"exit code {result.returncode}"
+    return True, "Success"
 
 
 def list_crawlers(registry):
@@ -278,10 +216,6 @@ def run_tests(crawlers, registry, test_config=True, test_custom=True):
     for crawler in crawlers:
         crawler_id = crawler['id']
         impl = crawler.get('implementation', 'custom')
-
-        # Skip health monitor
-        if crawler_id == '000_health_monitor':
-            continue
 
         print(f"{Colors.BOLD}Testing: {crawler_id}{Colors.RESET} ({crawler['name']})")
 

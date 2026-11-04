@@ -14,3 +14,5 @@ typing_extensions==4.16.0
 urllib3==2.8.0
 PyYAML==6.0.3
 pytz==2025.2
+croniter==6.2.4
+python-dateutil==4.0.0

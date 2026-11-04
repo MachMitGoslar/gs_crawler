@@ -1,6 +1,7 @@
 #!/bin/bash
 # =============================================================================
-# Build all base images locally (no registry push required)
+# Build the base image of the remaining container (068_altstadtfest) locally
+# The crawlers run in Temporal workers; their images come from compose.temporal.yaml (build:)
 # Usage: ./scripts/build-base-images-local.sh
 # =============================================================================
 
@@ -31,16 +32,14 @@ build_local() {
 }
 
 # Build all base images
-build_local "python_basic_crawler" "python_basic_crawler"
 build_local "flask_monitor" "flask_monitor"
-build_local "generic_scraper" "generic_scraper"
 
 echo "=============================================="
-echo "🎉 All base images built successfully!"
+echo "🎉 Base image built successfully!"
 echo ""
 echo "Available local images:"
 docker images | grep "ghcr.io/machmitgoslar/gs_crawler_" | head -10
 echo ""
 echo "Next steps:"
-echo "  1. Run: docker compose -f compose.dev.yaml up -d"
+echo "  1. Run: docker compose -f compose.dev.yaml -f compose.temporal.yaml up -d --build"
 echo "  2. Or:  ./scripts/dev.sh up"

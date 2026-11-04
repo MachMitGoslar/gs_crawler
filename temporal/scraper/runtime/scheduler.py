@@ -114,3 +114,21 @@ async def remove_stale_schedules(client: Client, registry: list[RegistryCrawler]
         except RPCError as e:
             if e.status != RPCStatusCode.NOT_FOUND:
                 raise
+
+
+async def ensure_health_schedule(client: Client, workflow_class: type, schedule_id: str, task_queue: str, cron: str) -> None:
+    """Schedule of the output freshness check; a pause set in the UI is kept like for crawlers."""
+    action = ScheduleActionStartWorkflow(workflow_class.run, id=f"{schedule_id}-run", task_queue=task_queue)
+    spec = ScheduleSpec(cron_expressions=[cron], time_zone_name="UTC")
+    policy = SchedulePolicy(overlap=ScheduleOverlapPolicy.SKIP)
+    try:
+        await client.create_schedule(schedule_id, Schedule(action=action, spec=spec, policy=policy))
+        print(f"Schedule created: {schedule_id}")
+    except ScheduleAlreadyRunningError:
+        async def update_schedule(input: ScheduleUpdateInput) -> ScheduleUpdate:
+            schedule = input.description.schedule
+            schedule.action, schedule.spec, schedule.policy = action, spec, policy
+            return ScheduleUpdate(schedule=schedule)
+
+        await client.get_schedule_handle(schedule_id).update(update_schedule)
+        print(f"Schedule updated: {schedule_id}")

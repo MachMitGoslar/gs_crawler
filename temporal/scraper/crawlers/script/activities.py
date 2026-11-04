@@ -57,7 +57,8 @@ def run_script(input: ScriptInput) -> None:
     for name, target in (("UI_KIT_DIR", "UI_KIT_DIR"), ("SCRIPT_PYTHONPATH", "PYTHONPATH")):
         if os.getenv(name):
             env[target] = os.environ[name]
-    env.update(input.env)
+    # {data_root}: volume for crawler state (/data in the media worker, a test folder locally)
+    env.update({name: value.format(data_root=os.getenv("DATA_ROOT", "/data")) for name, value in input.env.items()})
     missing = [name for name in input.secrets if not os.getenv(name)]
     if missing:
         raise ApplicationError(f"{input.crawler_id}: Secret fehlt im Worker: {', '.join(missing)}", type="SecretMissing", non_retryable=True)

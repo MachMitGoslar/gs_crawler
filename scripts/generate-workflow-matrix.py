@@ -11,6 +11,7 @@ Usage:
     python scripts/generate-workflow-matrix.py --config-dirs   # List config directories
     python scripts/generate-workflow-matrix.py --expected-files # Map of container -> expected files
     python scripts/generate-workflow-matrix.py --base-images   # List base images
+    python scripts/generate-workflow-matrix.py --worker-variants # Temporal worker image variants (base, media)
 """
 
 import argparse
@@ -36,10 +37,10 @@ def load_registry():
 
 
 def get_all_containers(registry):
-    """Get all container IDs (custom implementation only)."""
+    """Container IDs that still run as their own container (custom, not moved to Temporal)."""
     containers = []
     for crawler in registry['crawlers']:
-        if crawler.get('implementation') == 'custom':
+        if crawler.get('implementation') == 'custom' and crawler.get('runtime') != 'temporal':
             cid = crawler['id']
             # Map to directory name
             if cid == '002_ferienpass':
@@ -52,7 +53,7 @@ def get_all_containers(registry):
 def get_disabled_containers(registry):
     """Container IDs paused with enabled: false (image is still built, but never run in CI)."""
     return [c['id'] for c in registry['crawlers']
-            if c.get('implementation') == 'custom' and not c.get('enabled', True)]
+            if c.get('implementation') == 'custom' and c.get('runtime') != 'temporal' and not c.get('enabled', True)]
 
 
 def get_custom_containers(registry):
@@ -80,6 +81,14 @@ def get_expected_files(registry):
     return files
 
 
+def get_worker_variants(registry):
+    """Image variants of the Temporal workers (settings.temporal_workers); base is always built (health worker)."""
+    variants = {'base'}
+    for settings in registry['settings'].get('temporal_workers', {}).values():
+        variants.add(settings.get('image', 'base'))
+    return sorted(variants)
+
+
 def get_base_images():
     """Get list of base images from base_images directory."""
     base_dir = PROJECT_ROOT / "base_images"
@@ -98,6 +107,7 @@ def main():
     parser.add_argument('--config-dirs', action='store_true', help='List config directories')
     parser.add_argument('--expected-files', action='store_true', help='Map of expected files')
     parser.add_argument('--base-images', action='store_true', help='List base images')
+    parser.add_argument('--worker-variants', action='store_true', help='List Temporal worker image variants')
     parser.add_argument('--all', action='store_true', help='Output all data as JSON object')
 
     args = parser.parse_args()
@@ -111,6 +121,7 @@ def main():
             'config_dirs': get_config_dirs(registry),
             'expected_files': get_expected_files(registry),
             'base_images': get_base_images(),
+            'worker_variants': get_worker_variants(registry),
         }
         print(json.dumps(data, indent=2))
     elif args.containers:
@@ -125,6 +136,8 @@ def main():
         print(json.dumps(get_expected_files(registry), indent=2))
     elif args.base_images:
         print(json.dumps(get_base_images()))
+    elif args.worker_variants:
+        print(json.dumps(get_worker_variants(registry)))
     else:
         parser.print_help()
 

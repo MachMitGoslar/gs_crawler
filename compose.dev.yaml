@@ -19,32 +19,6 @@ x-crawler-defaults: &crawler-defaults
   restart: unless-stopped
 
 services:
-  # === INFRASTRUCTURE ===
-  gs_health_monitor:
-    <<: *crawler-defaults
-    build: ./docker_instances/000_health_monitor
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler
-        target: /app/output
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ./httpdocs/crawler/000_health_monitor
-        target: /app/output/000_health_monitor
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ./crawlers.yaml
-        target: /app/configs/crawlers.yaml
-        read_only: true
-        bind:
-          create_host_path: false
-    ports:
-      - "5015:5000"
-    container_name: gs_health_monitor
-
   # === API SERVICES ===
   gs_compiler_068_altstadtfest:
     <<: *crawler-defaults

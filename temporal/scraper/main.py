@@ -9,7 +9,8 @@ from temporalio.worker import Worker
 
 from crawlers import has_code, scheduled_run
 from runtime.registry import load_registry
-from runtime.scheduler import ensure_schedule, remove_stale_schedules
+from runtime.health import HEALTH_CRON, HEALTH_SCHEDULE_ID, HEALTH_TASK_QUEUE, HealthCheckWorkflow, find_stale_outputs
+from runtime.scheduler import ensure_health_schedule, ensure_schedule, remove_stale_schedules
 
 
 def temporal_address() -> str:
@@ -28,6 +29,10 @@ async def main() -> None:
     group = os.getenv("WORKER_GROUP")
     if not group:
         sys.exit("WORKER_GROUP fehlt (Gruppe aus settings.temporal_workers in crawlers.yaml)")
+
+    if group == "health":
+        await run_health_worker(address, namespace)
+        return
 
     registry = load_registry()
     mine = [c for c in registry if c.temporal and c.worker == group]
@@ -67,6 +72,21 @@ async def main() -> None:
 
     print(f"🚀 Worker group '{group}': {', '.join(c.id for c in active)}")
     await asyncio.gather(*(w.run() for w in workers))
+
+
+async def run_health_worker(address: str, namespace: str) -> None:
+    """The health group runs no crawler: it only checks all outputs (mounted read-only) on its own schedule."""
+    client = await Client.connect(address, namespace=namespace)
+    await ensure_health_schedule(client, HealthCheckWorkflow, HEALTH_SCHEDULE_ID, HEALTH_TASK_QUEUE, HEALTH_CRON)
+    worker = Worker(
+        client,
+        task_queue=HEALTH_TASK_QUEUE,
+        workflows=[HealthCheckWorkflow],
+        activities=[find_stale_outputs],
+        activity_executor=ThreadPoolExecutor(max_workers=2),
+    )
+    print(f"🩺 Health check: {HEALTH_CRON} (UTC)")
+    await worker.run()
 
 
 if __name__ == "__main__":

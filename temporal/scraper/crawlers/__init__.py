@@ -49,7 +49,8 @@ SCRIPT_CRAWLERS: dict[str, dict] = {
     "080_bereitschaftsdienste": {},
     # media group: decode external images
     "032_webcams_goslar": {},
-    "033_goslar24-7": {"env": {"DB_PATH": "/data/webcam_images.db"}},
+    "033_goslar24-7": {"env": {"DB_PATH": "{data_root}/webcam_images.db"}},
+    # Paused; needs matplotlib in requirements-media.txt before it is enabled again
     "035_talsperren": {"env": {"MPLCONFIGDIR": "/tmp/matplotlib"}},
     "040_hp": {"script": "040-hp.py"},
     "047_bodenwasser": {},

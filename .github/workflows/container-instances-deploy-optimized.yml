@@ -6,6 +6,7 @@ on:
     paths:
       - 'docker_instances/**'
       - 'base_images/**'
+      - 'temporal/**'
       - 'crawler_configs/**'
       - 'crawlers.yaml'
       - '.github/workflows/container-instances-deploy-optimized.yml'
@@ -43,6 +44,7 @@ jobs:
     outputs:
       containers: ${{ steps.registry.outputs.containers }}
       base-images: ${{ steps.registry.outputs.base-images }}
+      worker-variants: ${{ steps.registry.outputs.worker-variants }}
 
     steps:
     - name: Checkout repository
@@ -61,9 +63,11 @@ jobs:
       run: |
         containers=$(python scripts/generate-workflow-matrix.py --containers)
         base_images=$(python scripts/generate-workflow-matrix.py --base-images)
+        worker_variants=$(python scripts/generate-workflow-matrix.py --worker-variants)
 
         echo "containers=$containers" >> $GITHUB_OUTPUT
         echo "base-images=$base_images" >> $GITHUB_OUTPUT
+        echo "worker-variants=$worker_variants" >> $GITHUB_OUTPUT
 
         echo "Loaded from crawlers.yaml registry:"
         echo "  Containers: $containers"
@@ -74,7 +78,6 @@ jobs:
     outputs:
       changed-containers: ${{ steps.changes.outputs.changed-containers }}
       base-images-changed: ${{ steps.changes.outputs.base-images-changed }}
-      generic-scraper-changed: ${{ steps.changes.outputs.generic-scraper-changed }}
       deploy-all: ${{ steps.changes.outputs.deploy-all }}
 
     steps:
@@ -96,23 +99,16 @@ jobs:
 
         changed_containers=()
         base_images_changed="false"
-        generic_scraper_changed="false"
         deploy_all="false"
 
         echo "Changed files:"
         echo "$changed_files"
 
-        # Check for base image changes (excluding generic_scraper)
-        if echo "$changed_files" | grep -q "^base_images/python\|^base_images/flask"; then
+        # Base image of the remaining container(s); the other base_images files go into the worker images
+        if echo "$changed_files" | grep -q "^base_images/flask"; then
           base_images_changed="true"
           deploy_all="true"
           echo "Base images changed - will deploy all dependent containers"
-        fi
-
-        # Check for generic scraper changes
-        if echo "$changed_files" | grep -q "^base_images/generic_scraper"; then
-          generic_scraper_changed="true"
-          echo "Generic scraper changed - will rebuild generic scraper image"
         fi
 
         # Workflow or registry changes trigger full deployment
@@ -124,8 +120,9 @@ jobs:
         for file in $changed_files; do
           if [[ $file == docker_instances/*/Dockerfile ]] || [[ $file == docker_instances/*/*.py ]] || [[ $file == docker_instances/*/crontab ]] || [[ $file == docker_instances/*/templates/* ]] || [[ $file == docker_instances/*/*.html ]] || [[ $file == docker_instances/*/*.css ]] || [[ $file == docker_instances/*/*.json ]] || [[ $file == docker_instances/*/*.js ]] || [[ $file == docker_instances/*/*.svg ]]; then
             container=$(echo $file | cut -d'/' -f2)
-            # Only add if container directory still exists (not deleted)
-            if [[ -d "docker_instances/$container" ]] && [[ ! " ${changed_containers[@]} " =~ " ${container} " ]]; then
+            # Only crawlers that still are their own container (have a Dockerfile); the scripts of
+            # Temporal crawlers are part of the worker images
+            if [[ -f "docker_instances/$container/Dockerfile" ]] && [[ ! " ${changed_containers[@]} " =~ " ${container} " ]]; then
               changed_containers+=("$container")
             fi
           fi
@@ -139,7 +136,6 @@ jobs:
         fi
 
         echo "base-images-changed=$base_images_changed" >> $GITHUB_OUTPUT
-        echo "generic-scraper-changed=$generic_scraper_changed" >> $GITHUB_OUTPUT
         echo "deploy-all=$deploy_all" >> $GITHUB_OUTPUT
 
   # Build base images only when changed (uses registry for image list)
@@ -156,16 +152,10 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v4
 
-    - name: Skip generic_scraper in base images job
-      if: matrix.image == 'generic_scraper'
-      run: echo "Skipping generic_scraper - handled separately"
-
     - name: Set up Docker Buildx
-      if: matrix.image != 'generic_scraper'
       uses: docker/setup-buildx-action@v3
 
     - name: Log in to Container Registry
-      if: matrix.image != 'generic_scraper'
       uses: docker/login-action@v3
       with:
         registry: ${{ env.REGISTRY }}
@@ -173,7 +163,6 @@ jobs:
         password: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Build and push base image ${{ matrix.image }}
-      if: matrix.image != 'generic_scraper'
       uses: docker/build-push-action@v5
       with:
         context: ./base_images/${{ matrix.image }}
@@ -185,11 +174,15 @@ jobs:
         cache-from: type=gha
         cache-to: type=gha,mode=max
 
-  # Build generic scraper image when changed
-  build-generic-scraper:
+  # Temporal worker images: crawler code, scripts of docker_instances, generic engine and UI kit.
+  # Built on every deployment, the build cache keeps unchanged layers.
+  build-temporal-workers:
     runs-on: ubuntu-latest
-    needs: [prepare-version, detect-changes]
-    if: needs.detect-changes.outputs.generic-scraper-changed == 'true'
+    needs: [prepare-version, load-registry]
+    strategy:
+      matrix:
+        variant: ${{ fromJson(needs.load-registry.outputs.worker-variants) }}
+      fail-fast: false
 
     steps:
     - name: Checkout repository
@@ -205,17 +198,19 @@ jobs:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
 
-    - name: Build and push generic scraper
+    - name: Build and push worker image (${{ matrix.variant }})
       uses: docker/build-push-action@v5
       with:
-        context: ./base_images/generic_scraper
+        context: .
+        file: temporal/scraper/Dockerfile
+        build-args: VARIANT=${{ matrix.variant }}
         platforms: linux/amd64,linux/arm64
         push: true
         tags: |
-          ${{ env.IMAGE_PREFIX }}_generic_scraper:latest
-          ${{ env.IMAGE_PREFIX }}_generic_scraper:${{ needs.prepare-version.outputs.version }}
-        cache-from: type=gha
-        cache-to: type=gha,mode=max
+          ${{ env.IMAGE_PREFIX }}_temporal_worker${{ matrix.variant != 'base' && format('_{0}', matrix.variant) || '' }}:latest
+          ${{ env.IMAGE_PREFIX }}_temporal_worker${{ matrix.variant != 'base' && format('_{0}', matrix.variant) || '' }}:${{ needs.prepare-version.outputs.version }}
+        cache-from: type=gha,scope=worker-${{ matrix.variant }}
+        cache-to: type=gha,mode=max,scope=worker-${{ matrix.variant }}
 
   # Build changed containers (uses registry for full list when deploy-all)
   build-containers:
@@ -256,8 +251,8 @@ jobs:
   # Create GitHub release after successful deployment
   create-release:
     runs-on: ubuntu-latest
-    needs: [prepare-version, detect-changes, build-base-images, build-generic-scraper, build-containers]
-    if: always() && needs.build-containers.result == 'success'
+    needs: [prepare-version, detect-changes, build-base-images, build-temporal-workers, build-containers]
+    if: always() && needs.build-temporal-workers.result == 'success' && contains(fromJson('["success", "skipped"]'), needs.build-containers.result)
     permissions:
       contents: write
 
@@ -290,48 +285,32 @@ jobs:
           ### Base Images Updated:
           ${{ needs.detect-changes.outputs.base-images-changed == 'true' && '✅ Yes' || '❌ No' }}
 
-          ## Container Images
+          ## Images
 
-          All containers are available at:
-          - `ghcr.io/machmitgoslar/gs_crawler_[container-name]:${{ needs.prepare-version.outputs.version }}`
-          - `ghcr.io/machmitgoslar/gs_crawler_[container-name]:latest`
+          - Crawlers (Temporal workers): `ghcr.io/machmitgoslar/gs_crawler_temporal_worker` and `..._temporal_worker_media`
+          - Remaining containers: `ghcr.io/machmitgoslar/gs_crawler_[container-name]`
+          - Tags: `${{ needs.prepare-version.outputs.version }}` and `latest`
 
-          ## Usage
+          ## Production Deployment
 
-          ### Production Deployment:
           ```bash
-          # Use the generated production compose file
-          docker compose -f compose.yaml up -d
-          ```
-
-          ### Development:
-          ```bash
-          # Pull specific version
-          docker pull ghcr.io/machmitgoslar/gs_crawler_000_health_monitor:${{ needs.prepare-version.outputs.version }}
-
-          # Or use in your compose file
-          image: ghcr.io/machmitgoslar/gs_crawler_000_health_monitor:${{ needs.prepare-version.outputs.version }}
+          docker compose -f compose.temporal.yaml pull && docker compose -f compose.temporal.yaml up -d --remove-orphans
+          docker compose -f compose.yaml pull && docker compose -f compose.yaml up -d --remove-orphans
           ```
 
           ## Health Check
 
-          Health Monitor available at: http://localhost:5015
+          Temporal UI (on the server only, e.g. via SSH tunnel): http://127.0.0.1:8080, schedule `health-check`
 
           ## Rollback
 
-          To rollback to previous version:
-          ```bash
-          # Find previous version in releases
-          docker compose -f compose.yaml down
-          # Edit compose.yaml to use previous version tag
-          docker compose -f compose.yaml up -d
-          ```
+          Set the image tags in compose.temporal.yaml / compose.yaml to the previous version and run `up -d` again.
         draft: false
         prerelease: false
 
   deployment-summary:
     runs-on: ubuntu-latest
-    needs: [prepare-version, load-registry, detect-changes, build-base-images, build-generic-scraper, build-containers]
+    needs: [prepare-version, load-registry, detect-changes, build-base-images, build-temporal-workers, build-containers]
     if: always()
 
     steps:
@@ -345,16 +324,16 @@ jobs:
         echo "## Registry Data (from crawlers.yaml)" >> $GITHUB_STEP_SUMMARY
         echo "- Total containers in registry" >> $GITHUB_STEP_SUMMARY
         echo "- Base images: ${{ needs.load-registry.outputs.base-images }}" >> $GITHUB_STEP_SUMMARY
+        echo "- Worker variants: ${{ needs.load-registry.outputs.worker-variants }}" >> $GITHUB_STEP_SUMMARY
         echo "" >> $GITHUB_STEP_SUMMARY
 
         echo "## What was deployed" >> $GITHUB_STEP_SUMMARY
         echo "- Base images changed: ${{ needs.detect-changes.outputs.base-images-changed }}" >> $GITHUB_STEP_SUMMARY
-        echo "- Generic scraper changed: ${{ needs.detect-changes.outputs.generic-scraper-changed }}" >> $GITHUB_STEP_SUMMARY
         echo "- Full deployment: ${{ needs.detect-changes.outputs.deploy-all }}" >> $GITHUB_STEP_SUMMARY
         echo "- Changed containers: ${{ needs.detect-changes.outputs.changed-containers }}" >> $GITHUB_STEP_SUMMARY
         echo "" >> $GITHUB_STEP_SUMMARY
 
         echo "## Build Results" >> $GITHUB_STEP_SUMMARY
         echo "- Base Images: ${{ needs.build-base-images.result }}" >> $GITHUB_STEP_SUMMARY
-        echo "- Generic Scraper: ${{ needs.build-generic-scraper.result }}" >> $GITHUB_STEP_SUMMARY
+        echo "- Temporal Workers: ${{ needs.build-temporal-workers.result }}" >> $GITHUB_STEP_SUMMARY
         echo "- Containers: ${{ needs.build-containers.result }}" >> $GITHUB_STEP_SUMMARY

@@ -30,7 +30,6 @@ TEMPORAL_TEMPLATE = PROJECT_ROOT / "temporal" / "compose.template.yaml"
 WORKERS_MARKER = "  # @@TEMPORAL_WORKERS@@\n"
 VOLUMES_MARKER = "  # @@TEMPORAL_VOLUMES@@\n"
 
-HEALTH_MONITOR = '000_health_monitor'
 CRAWLER_ROOT = "./httpdocs/crawler"
 
 
@@ -55,16 +54,12 @@ def get_service_name(crawler):
     if 'service_name' in crawler:
         return crawler['service_name']
     cid = crawler['id']
-    if cid == HEALTH_MONITOR:
-        return 'gs_health_monitor'
     return f"gs_compiler_{cid}"
 
 
 def get_container_name(crawler):
     """Get the Docker container name for a crawler."""
     cid = crawler['id']
-    if cid == HEALTH_MONITOR:
-        return 'gs_health_monitor'
     # Handle special cases
     if cid == '033_goslar24-7':
         return 'gs_compiler_033_goslar_24-7'
@@ -112,7 +107,7 @@ def defaults_block(mode):
     ]
 
 
-def service_lines(crawler, mode, ghcr_prefix, all_services, generic_services=()):
+def service_lines(crawler, mode, ghcr_prefix):
     """Compose-Service für einen eigenen Crawler-Container."""
     cid = crawler['id']
     lines = [f"  {get_service_name(crawler)}:", "    <<: *crawler-defaults"]
@@ -123,12 +118,7 @@ def service_lines(crawler, mode, ghcr_prefix, all_services, generic_services=())
         lines.append(f"    build: ./docker_instances/{cid}")
 
     lines.append("    volumes:")
-    if cid == HEALTH_MONITOR:
-        # liest alle Ausgaben (nur lesend), schreibt nur in den eigenen Ordner
-        lines += bind_mount(CRAWLER_ROOT, "/app/output", read_only=True)
-        lines += bind_mount(f"{CRAWLER_ROOT}/{cid}", f"/app/output/{cid}")
-        lines += bind_mount("./crawlers.yaml", "/app/configs/crawlers.yaml", read_only=True)
-    elif crawler.get('expected_files'):
+    if crawler.get('expected_files'):
         lines += bind_mount(f"{CRAWLER_ROOT}/{cid}", "/app/output")
     for volume in crawler.get('volumes', []):
         lines.append(f"      - {volume}")
@@ -146,17 +136,6 @@ def service_lines(crawler, mode, ghcr_prefix, all_services, generic_services=())
             lines.append(f"      - {ef}")
 
     lines.append(f"    container_name: {get_container_name(crawler)}")
-
-    if cid == HEALTH_MONITOR:
-        deps = [s for s in all_services[:3] if s]
-        for svc in generic_services:
-            if svc not in deps:
-                deps.append(svc)
-        # Config crawlers on Temporal have no generic scraper container any more
-        if deps:
-            lines.append("    depends_on:")
-            for dep in deps:
-                lines.append(f"      - {dep}")
 
     lines.append("")
     return lines
@@ -182,6 +161,21 @@ def generic_scraper_lines(config_dir, config_crawlers, mode, ghcr_prefix):
     lines.append(f"    container_name: gs_generic_scraper_{config_dir}")
     lines.append("")
     return lines
+
+
+def check_runtimes(registry):
+    """Crawlers can only run where an image is still built: Temporal, or their own Dockerfile."""
+    errors = []
+    for crawler in registry['crawlers']:
+        if is_temporal(crawler):
+            continue
+        cid = crawler['id']
+        if crawler.get('implementation') == 'config':
+            errors.append(f"{cid}: Config-Crawler laufen nur unter Temporal (runtime: temporal, worker: generic)")
+        elif not (PROJECT_ROOT / "docker_instances" / cid / "Dockerfile").exists():
+            errors.append(f"{cid}: kein Dockerfile, also runtime: temporal und eine worker-Gruppe setzen")
+    if errors:
+        sys.exit("❌ crawlers.yaml:\n  " + "\n  ".join(errors))
 
 
 def generate_compose(registry, mode):
@@ -216,9 +210,7 @@ def generate_compose(registry, mode):
     lines += defaults_block(mode)
     lines.append("services:")
 
-    all_services = []
     named_volumes = []
-    generic_services = [f"gs_generic_scraper_{d}" for d in sorted(config_crawlers_by_dir)]
 
     for cat_id, cat_info in categories.items():
         cat_crawlers = [c for c in by_category.get(cat_id, []) if c.get('implementation') != 'config']
@@ -227,9 +219,7 @@ def generate_compose(registry, mode):
 
         lines.append(f"  # === {cat_info['name'].upper()} ===")
         for crawler in cat_crawlers:
-            if crawler['id'] != HEALTH_MONITOR:
-                all_services.append(get_service_name(crawler))
-            lines += service_lines(crawler, mode, ghcr_prefix, all_services, generic_services)
+            lines += service_lines(crawler, mode, ghcr_prefix)
             for volume in crawler.get('volumes', []):
                 name = volume.split(':')[0]
                 if not name.startswith(('.', '/')) and name not in named_volumes:
@@ -355,6 +345,7 @@ def main():
     print("Loading crawler registry...")
     registry = load_registry()
 
+    check_runtimes(registry)
     crawler_count = len(registry['crawlers'])
     print(f"Found {crawler_count} crawlers in registry")
 

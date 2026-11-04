@@ -6,6 +6,8 @@ on:
     paths:
       - 'docker_instances/**'
       - 'base_images/**'
+      - 'temporal/**'
+      - 'scripts/temporal-smoke-test.sh'
       - 'crawler_configs/**'
       - 'crawlers.yaml'
       - '.github/workflows/container-instances-test-optimized.yml'
@@ -68,6 +70,7 @@ jobs:
       generic-scraper-changed: ${{ steps.changes.outputs.generic-scraper-changed }}
       configs-changed: ${{ steps.changes.outputs.configs-changed }}
       registry-changed: ${{ steps.changes.outputs.registry-changed }}
+      temporal-changed: ${{ steps.changes.outputs.temporal-changed }}
 
     steps:
     - name: Checkout repository
@@ -91,6 +94,7 @@ jobs:
         generic_scraper_changed="false"
         configs_changed="false"
         registry_changed="false"
+        temporal_changed="false"
 
         echo "Changed files:"
         echo "$changed_files"
@@ -100,8 +104,8 @@ jobs:
           registry_changed="true"
         fi
 
-        # Check for base image changes
-        if echo "$changed_files" | grep -q "^base_images/python\|^base_images/flask"; then
+        # Base image of the remaining container(s)
+        if echo "$changed_files" | grep -q "^base_images/flask"; then
           base_images_changed="true"
         fi
 
@@ -115,12 +119,18 @@ jobs:
           configs_changed="true"
         fi
 
+        # Everything that ends up in the Temporal workers: worker code, crawler scripts, generic engine,
+        # UI kit and helpers, configs and the registry
+        if echo "$changed_files" | grep -qE "^temporal/|^docker_instances/|^base_images/(generic_scraper|python_basic_crawler)/|^crawler_configs/|^crawlers.yaml$|^scripts/temporal-smoke-test.sh$"; then
+          temporal_changed="true"
+        fi
+
         # Collect changed containers (only if they still exist - skip deleted)
         for file in $changed_files; do
           if [[ $file == docker_instances/*/Dockerfile ]] || [[ $file == docker_instances/*/*.py ]] || [[ $file == docker_instances/*/crontab ]] || [[ $file == docker_instances/*/*.html ]] || [[ $file == docker_instances/*/*.css ]] || [[ $file == docker_instances/*/*.json ]] || [[ $file == docker_instances/*/*.js ]] || [[ $file == docker_instances/*/*.svg ]]; then
             container=$(echo $file | cut -d'/' -f2)
-            # Only add if container directory still exists (not deleted)
-            if [[ -d "docker_instances/$container" ]] && [[ ! " ${changed_containers[@]} " =~ " ${container} " ]]; then
+            # Only crawlers that still are their own container (have a Dockerfile)
+            if [[ -f "docker_instances/$container/Dockerfile" ]] && [[ ! " ${changed_containers[@]} " =~ " ${container} " ]]; then
               changed_containers+=("$container")
             fi
           fi
@@ -137,6 +147,7 @@ jobs:
         echo "generic-scraper-changed=$generic_scraper_changed" >> $GITHUB_OUTPUT
         echo "configs-changed=$configs_changed" >> $GITHUB_OUTPUT
         echo "registry-changed=$registry_changed" >> $GITHUB_OUTPUT
+        echo "temporal-changed=$temporal_changed" >> $GITHUB_OUTPUT
 
         echo "Summary:"
         echo "  Changed containers: ${changed_containers[*]}"
@@ -144,6 +155,7 @@ jobs:
         echo "  Generic scraper changed: $generic_scraper_changed"
         echo "  Configs changed: $configs_changed"
         echo "  Registry changed: $registry_changed"
+        echo "  Temporal workers affected: $temporal_changed"
 
   # Test config-driven crawlers using the registry-aware test script
   test-config-crawlers:
@@ -166,13 +178,40 @@ jobs:
         pip install pyyaml
         pip install -r base_images/generic_scraper/requirements.txt
 
-    - name: Check files shared between base images
-      run: ./scripts/check-shared-files.sh
-
     - name: Test config-driven crawlers
       run: |
         echo "Testing config-driven crawlers from registry..."
         python scripts/test-crawler.py --config
+
+  # Start the Temporal stack like production and check the first run of every active crawler
+  test-temporal:
+    runs-on: ubuntu-latest
+    environment: Freiwilligenagentur
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.temporal-changed == 'true'
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Write .env
+      env:
+        FREIWILLIGEN_AGENTUR_API_KEY: ${{ secrets.FREIWILLIGEN_AGENTUR_API_KEY }}
+        WOCHENMARKT_CLIENT_ID: ${{ secrets.WOCHENMARKT_CLIENT_ID }}
+        WOCHENMARKT_CLIENT_SECRET: ${{ secrets.WOCHENMARKT_CLIENT_SECRET }}
+      run: |
+        {
+          echo "CRAWLER_UID=$(id -u)"
+          echo "CRAWLER_GID=$(id -g)"
+          echo "POSTGRES_USER=temporal"
+          echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+          echo "FREIWILLIGEN_AGENTUR_API_KEY=$FREIWILLIGEN_AGENTUR_API_KEY"
+          echo "WOCHENMARKT_CLIENT_ID=$WOCHENMARKT_CLIENT_ID"
+          echo "WOCHENMARKT_CLIENT_SECRET=$WOCHENMARKT_CLIENT_SECRET"
+        } > .env
+
+    - name: Smoke test
+      run: ./scripts/temporal-smoke-test.sh
 
   # Build base images dynamically from registry
   build-base-images:
@@ -315,7 +354,7 @@ jobs:
 
   summary:
     runs-on: ubuntu-latest
-    needs: [load-registry, detect-changes, test-config-crawlers, build-base-images, test-containers]
+    needs: [load-registry, detect-changes, test-config-crawlers, test-temporal, build-base-images, test-containers]
     if: always()
 
     steps:
@@ -344,6 +383,12 @@ jobs:
           echo "- Config Crawlers: ✅ Passed" >> $GITHUB_STEP_SUMMARY
         else
           echo "- Config Crawlers: ❌ Failed" >> $GITHUB_STEP_SUMMARY
+        fi
+
+        if [ "${{ needs.test-temporal.result }}" == "success" ] || [ "${{ needs.test-temporal.result }}" == "skipped" ]; then
+          echo "- Temporal Smoke Test: ✅ Passed" >> $GITHUB_STEP_SUMMARY
+        else
+          echo "- Temporal Smoke Test: ❌ Failed" >> $GITHUB_STEP_SUMMARY
         fi
 
         if [ "${{ needs.build-base-images.result }}" == "success" ] || [ "${{ needs.build-base-images.result }}" == "skipped" ]; then

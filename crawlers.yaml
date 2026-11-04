@@ -2,7 +2,6 @@
 # GS Crawler Registry - Single Source of Truth
 # =============================================================================
 # This file defines ALL crawlers in the system. Other files are generated from it:
-#   - Health Monitor reads this directly
 #   - compose.yaml / compose.dev.yaml generated via scripts/generate-compose.py
 #   - compose.temporal.yaml generated from temporal/compose.template.yaml
 #   - Temporal workers read schedule and enabled directly (mounted read-only)
@@ -12,8 +11,8 @@
 #
 # To pause a crawler without deleting it: set `enabled: false` and give a
 # `disabled_reason`. Disabled crawlers get no service in the generated compose
-# files, are skipped by the generic scraper, the crawler tests and the health
-# monitor, and are marked in the README. Re-enable by removing the two lines.
+# files, are skipped by the generic scraper, the crawler tests and the Temporal
+# health check, and are marked in the README. Re-enable by removing the two lines.
 #
 # Migration to Temporal: set `runtime: temporal` and a `worker` group from
 # settings.temporal_workers. The crawler then gets no container in compose.yaml;
@@ -89,19 +88,6 @@ categories:
 # Crawler Definitions
 # -----------------------------------------------------------------------------
 crawlers:
-  # === INFRASTRUCTURE ===
-  - id: "000_health_monitor"
-    name: "Health Monitor"
-    category: infrastructure
-    type: "flask_monitor"
-    source: "Internal"
-    schedule: "Always running"
-    expected_files: []
-    ports:
-      - "5015:5000"
-    implementation: custom  # custom = docker_instances/, config = crawler_configs/
-    notes: "Dashboard for monitoring all crawlers"
-
   # === NEWS & MEDIA ===
   - id: "001_senioren"
     name: "Seniorenzeitung Goslar"

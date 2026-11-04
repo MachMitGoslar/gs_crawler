@@ -15,6 +15,7 @@ httpdocs/*
 # Virtual environments (project-wide and per-container)
 .venv
 .venv/
+.venv-test/
 docker_instances/*/.venv
 
 
