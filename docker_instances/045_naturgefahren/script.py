@@ -162,7 +162,8 @@ data = {
     "published_at": published_at
 }
 
-output_dir = "/app/output" if os.path.exists("/app/output") else "output"
+# OUTPUT_DIR setzt der Temporal-Worker; im alten Container bleibt es /app/output
+output_dir = os.environ.get("OUTPUT_DIR") or ("/app/output" if os.path.exists("/app/output") else "output")
 os.makedirs(output_dir, exist_ok=True)
 output_file = os.path.join(output_dir, "045_naturgefahren_de.json")
 with open(output_file, "w", encoding="utf-8") as f:

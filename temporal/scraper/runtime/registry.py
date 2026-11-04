@@ -17,6 +17,7 @@ class RegistryCrawler:
     cron_expressions: list[str]
     implementation: str          # "custom" (own code in crawlers/) or "config" (generic scraper + YAML)
     config_dir: str | None
+    expected_files: list[str]    # relative to httpdocs/crawler, checked after a script run
 
     @property
     def schedule_id(self) -> str:
@@ -46,6 +47,7 @@ def load_registry(path: str | None = None) -> list[RegistryCrawler]:
             cron_expressions=[e.strip() for e in str(c.get("schedule", "")).split(";") if e.strip()],
             implementation=c.get("implementation", "custom"),
             config_dir=c.get("config_dir"),
+            expected_files=c.get("expected_files", []),
         )
         for c in data["crawlers"]
     ]

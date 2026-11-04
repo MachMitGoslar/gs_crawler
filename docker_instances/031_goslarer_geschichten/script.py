@@ -24,7 +24,8 @@ response = requests.get(url)
 soup = BeautifulSoup(response.text, "html.parser")
 
 # Ausgabe-Ordner
-output_dir = "output/"
+# OUTPUT_DIR setzt der Temporal-Worker; im alten Container bleibt es output/
+output_dir = os.environ.get("OUTPUT_DIR", "output/")
 os.makedirs(output_dir, exist_ok=True)
 
 # Tabelle mit class="blockbody" finden

@@ -179,6 +179,26 @@ services:
         target: /app/output/014_kunst_in_ar
         bind:
           create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/027_erster_freitag
+        target: /app/output/027_erster_freitag
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/031_goslarer_geschichten
+        target: /app/output/031_goslarer_geschichten
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/045_naturgefahren
+        target: /app/output/045_naturgefahren
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/073_busflotte
+        target: /app/output/073_busflotte
+        bind:
+          create_host_path: false
 
   postgresql:
     <<: *hardening

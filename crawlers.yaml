@@ -194,6 +194,8 @@ crawlers:
     expected_files:
       - "027_erster_freitag/027-erster-freitag.json"
     implementation: custom
+    runtime: temporal
+    worker: data
 
   # === LOCAL COMMUNITIES ===
   - id: "041_immenrode"
@@ -387,6 +389,8 @@ crawlers:
     expected_files:
       - "031_goslarer_geschichten/031-goslarer_geschichten.json"
     implementation: custom
+    runtime: temporal
+    worker: data
 
   - id: "042_freiwilligen"
     name: "Freiwilligenagentur"
@@ -431,6 +435,8 @@ crawlers:
     expected_files:
       - "045_naturgefahren/045_naturgefahren_de.json"
     implementation: custom
+    runtime: temporal
+    worker: data
 
   - id: "046_bio_stadt_goslar"
     name: "Biostadt Goslar"
@@ -679,4 +685,6 @@ crawlers:
       - "073_busflotte/073_busflotte_card.json"
       - "073_busflotte/073_busflotte_alle.json"
     implementation: custom
+    runtime: temporal
+    worker: data
     notes: "Aktive Flotte (cat=fleet) der Stadtbus Goslar GmbH (cid=27) via offener GöBUS-JSON-API. Reines JSON: Card -> Index -> Detail je Fahrzeug. Bilder werden von goebus.de verlinkt, nicht gespiegelt."

@@ -29,7 +29,8 @@ filename = "027-erster-freitag.json"
 # Seite laden
 response = requests.get(url)
 soup = BeautifulSoup(response.text, "html.parser")
-savemepath = "output/"
+# OUTPUT_DIR setzt der Temporal-Worker; im alten Container bleibt es output/
+savemepath = os.environ.get("OUTPUT_DIR", "output/")
 
 # nächsten Termin ermitteln
 termine = ["2025-06-06T18:00", "2025-07-04T18:00", "2025-08-01T18:00", "2025-09-05T18:00", "2025-10-10T18:00", "2025-11-07T18:00"]

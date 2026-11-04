@@ -81,17 +81,6 @@ services:
           create_host_path: false
     container_name: gs_compiler_019_was_app
 
-  gs_compiler_027_erster_freitag:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_027_erster_freitag:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/027_erster_freitag
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_027_erster_freitag
-
   gs_compiler_070_wochenmarkt:
     <<: *crawler-defaults
     image: ghcr.io/machmitgoslar/gs_crawler_070_wochenmarkt:latest
@@ -106,17 +95,6 @@ services:
     container_name: gs_compiler_070_wochenmarkt
 
   # === COMMUNITY & VOLUNTEERING ===
-  gs_compiler_031_goslarer_geschichten:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_031_goslarer_geschichten:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/031_goslarer_geschichten
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_031_goslarer_geschichten
-
   gs_compiler_042_freiwilligen:
     <<: *crawler-defaults
     image: ghcr.io/machmitgoslar/gs_crawler_042_freiwilligen:latest
@@ -131,17 +109,6 @@ services:
     container_name: gs_compiler_042_freiwilligen
 
   # === ENVIRONMENTAL MONITORING ===
-  gs_compiler_045_naturgefahren:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_045_naturgefahren:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/045_naturgefahren
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_045_naturgefahren
-
   gs_compiler_046_bio_stadt_goslar:
     <<: *crawler-defaults
     image: ghcr.io/machmitgoslar/gs_crawler_046_bio_stadt_goslar:latest
@@ -163,18 +130,6 @@ services:
         bind:
           create_host_path: false
     container_name: gs_compiler_047_bodenwasser
-
-  # === MOBILITÄT & VERKEHR ===
-  gs_compiler_073_busflotte:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_073_busflotte:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/073_busflotte
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_073_busflotte
 
   # === SPECIALIZED ===
   gs_compiler_032_webcams_goslar:

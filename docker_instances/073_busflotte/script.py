@@ -1,6 +1,7 @@
 """Busflotte der Stadtbus Goslar GmbH als Card-/Index-/Detail-JSON."""
 
 import json
+import os
 import random
 import re
 import sys
@@ -14,7 +15,10 @@ import requests
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent.parent
 
-if Path("/app/output").exists():
+# OUTPUT_DIR setzt der Temporal-Worker; im alten Container bleibt es /app/output
+if os.environ.get("OUTPUT_DIR"):
+    OUTPUT_DIR = Path(os.environ["OUTPUT_DIR"])
+elif Path("/app/output").exists():
     OUTPUT_DIR = Path("/app/output")
 else:
     OUTPUT_DIR = REPO_ROOT / "httpdocs" / "crawler" / "073_busflotte"

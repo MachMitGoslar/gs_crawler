@@ -10,6 +10,7 @@ from crawlers.kunst_in_ar import (
     save_artist as kunst_in_ar_save_artist,
 )
 from crawlers.generic import GenericScraperWorkflow, load_generic_input, scrape_config
+from crawlers.script import ScriptCrawlerWorkflow, ScriptInput, run_script
 from crawlers.base import CrawlerEntry, ScheduledRun
 from runtime.registry import RegistryCrawler
 
@@ -32,8 +33,23 @@ GENERIC: CrawlerEntry = {
 }
 
 
+# Custom crawlers moved without rewrite: their docker_instances/<id>/script.py runs unchanged in its own process.
+# Value: static files next to script.py that belong into the output folder.
+SCRIPT_CRAWLERS: dict[str, list[str]] = {
+    "027_erster_freitag": [],
+    "031_goslarer_geschichten": [],
+    "045_naturgefahren": ["mowas.svg"],
+    "073_busflotte": [],
+}
+
+SCRIPT: CrawlerEntry = {
+    "workflow_class": ScriptCrawlerWorkflow,
+    "activities": [run_script],
+}
+
+
 def has_code(crawler: RegistryCrawler) -> bool:
-    return crawler.implementation == "config" or crawler.id in CRAWLERS
+    return crawler.implementation == "config" or crawler.id in CRAWLERS or crawler.id in SCRIPT_CRAWLERS
 
 
 def scheduled_run(crawler: RegistryCrawler) -> ScheduledRun:
@@ -41,4 +57,7 @@ def scheduled_run(crawler: RegistryCrawler) -> ScheduledRun:
         workflow_input, run_on_start = load_generic_input(crawler)
         return {"entry": GENERIC, "args": [workflow_input], "run_on_start": run_on_start}
     # Custom crawlers ran once on container start before (RUN_ON_START of the old scheduler.py)
+    if crawler.id in SCRIPT_CRAWLERS:
+        script_input = ScriptInput(crawler.id, crawler.expected_files, SCRIPT_CRAWLERS[crawler.id])
+        return {"entry": SCRIPT, "args": [script_input], "run_on_start": True}
     return {"entry": CRAWLERS[crawler.id], "args": [], "run_on_start": True}

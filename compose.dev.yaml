@@ -80,17 +80,6 @@ services:
           create_host_path: false
     container_name: gs_compiler_019_was_app
 
-  gs_compiler_027_erster_freitag:
-    <<: *crawler-defaults
-    build: ./docker_instances/027_erster_freitag
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/027_erster_freitag
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_027_erster_freitag
-
   gs_compiler_070_wochenmarkt:
     <<: *crawler-defaults
     build: ./docker_instances/070_wochenmarkt
@@ -105,17 +94,6 @@ services:
     container_name: gs_compiler_070_wochenmarkt
 
   # === COMMUNITY & VOLUNTEERING ===
-  gs_compiler_031_goslarer_geschichten:
-    <<: *crawler-defaults
-    build: ./docker_instances/031_goslarer_geschichten
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/031_goslarer_geschichten
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_031_goslarer_geschichten
-
   gs_compiler_042_freiwilligen:
     <<: *crawler-defaults
     build: ./docker_instances/042_freiwilligen
@@ -130,17 +108,6 @@ services:
     container_name: gs_compiler_042_freiwilligen
 
   # === ENVIRONMENTAL MONITORING ===
-  gs_compiler_045_naturgefahren:
-    <<: *crawler-defaults
-    build: ./docker_instances/045_naturgefahren
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/045_naturgefahren
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_045_naturgefahren
-
   gs_compiler_046_bio_stadt_goslar:
     <<: *crawler-defaults
     build: ./docker_instances/046_bio_stadt_goslar
@@ -162,18 +129,6 @@ services:
         bind:
           create_host_path: false
     container_name: gs_compiler_047_bodenwasser
-
-  # === MOBILITÄT & VERKEHR ===
-  gs_compiler_073_busflotte:
-    <<: *crawler-defaults
-    build: ./docker_instances/073_busflotte
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/073_busflotte
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_073_busflotte
 
   # === SPECIALIZED ===
   gs_compiler_032_webcams_goslar:

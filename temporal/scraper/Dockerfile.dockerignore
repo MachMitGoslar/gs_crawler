@@ -4,6 +4,8 @@
 !base_images/generic_scraper/scraper.py
 !base_images/generic_scraper/config_loader.py
 !base_images/generic_scraper/date_helpers.py
+!docker_instances/*/script.py
+!docker_instances/045_naturgefahren/mowas.svg
 temporal/scraper/env/
 temporal/scraper/.venv/
 temporal/scraper/output/

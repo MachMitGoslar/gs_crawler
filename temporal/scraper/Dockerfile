@@ -15,10 +15,14 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 COPY temporal/scraper/ .
 # Engine des Generic Scrapers für die Config-Crawler (eine Quelle mit base_images/generic_scraper)
 COPY base_images/generic_scraper/scraper.py base_images/generic_scraper/config_loader.py base_images/generic_scraper/date_helpers.py ./
+# Unveränderte script.py der alten Crawler-Container (Lift and Shift, crawlers/script); Auswahl in Dockerfile.dockerignore
+COPY docker_instances/ /app/scripts/
 
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
 # Der Container läuft per Compose mit fremder UID ohne Home; /tmp ist dort ein tmpfs
 ENV HOME=/tmp
+ENV SCRIPTS_ROOT=/app/scripts
+ENV OUTPUT_ROOT=/app/output
 
 CMD ["python", "main.py"]
