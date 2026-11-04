@@ -389,10 +389,12 @@ crawlers:
     schedule: "0 9 * * *"
     schedule_human: "Täglich 09:00"
     expected_files:
-      - "031_goslarer_geschichten/031-goslarer_geschichten.json"
-    implementation: custom
+      - "031_goslarer_geschichten/031-goslarer_geschichten_card.json"
+      - "031_goslarer_geschichten/031-goslarer_geschichten_index.json"
+    implementation: config
+    config_dir: simple
     runtime: temporal
-    worker: data
+    worker: generic
 
   - id: "042_freiwilligen"
     name: "Freiwilligenagentur"

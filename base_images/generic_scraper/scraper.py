@@ -45,7 +45,8 @@ def extract_value(element, selector_config: Dict[str, Any], base_url: str = '') 
     if not selector:
         return default
 
-    found = element.select_one(selector)
+    # ':scope' is the container itself, e.g. for text that sits directly in it between <br>
+    found = element if selector == ':scope' else element.select_one(selector)
     if not found:
         return fallback if fallback is not None else default
 
@@ -112,6 +113,16 @@ def scrape_simple(soup: BeautifulSoup, config: Dict[str, Any]) -> List[Dict[str,
         if entry['title'] or entry['description']:
             entries.append(entry)
 
+    return sort_entries(entries, config)
+
+
+def sort_entries(entries: List[Dict[str, Any]], config: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Optional `sort: latest`: newest published_at first (for pages that list items unordered)."""
+    if config.get('sort') != 'latest':
+        return entries
+    entries = sorted(entries, key=lambda e: e.get('published_at') or '', reverse=True)
+    for index, entry in enumerate(entries):
+        entry['id'] = index + 1
     return entries
 
 

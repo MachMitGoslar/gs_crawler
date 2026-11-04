@@ -22,10 +22,11 @@ run_on_start: true              # Execute immediately on container start (Neccas
 
 # Retries (optional, Temporal only; read when the worker starts)
 retry:
-  max_attempts: 3               # Default 3; only timeouts, connection errors, 5xx, 408/425/429 are retried
+  max_attempts: 3               # Default 3; retried: timeouts, connection errors, 5xx, 408/425/429, 0 entries
   initial_interval: 5s          # Default 5s, doubles per attempt (s, m, h or plain seconds)
   timeout: 60s                  # Default 60s per attempt
-# Not retried, the run turns red at once: 0 entries (selector broken), other 4xx, unreadable config
+# Not retried, the run turns red at once: other 4xx, unreadable config, parse errors
+# 0 entries is retried (some sites briefly serve a page without the list) and red after the last attempt
 
 # Selectors - CSS selectors for data extraction
 selectors:
@@ -125,6 +126,24 @@ lie in the future). Use `regex` to cut the date out of surrounding text such as 
 Without `published_at` (or if the value cannot be parsed) the current time is used. The value is
 normalized to `YYYY-MM-DDTHH:MM`; time zones are dropped. With `selection.strategy: "latest"`
 the entry with the newest date is chosen.
+
+`date_format: "epoch_ms_hex"` reads milliseconds since 1970 written as hex, e.g. the cache
+buster of cm4all download links (`...pdf?cdp=a&_=1a07754c90c`, cut out with
+`regex: "[?&]_=([0-9a-f]+)"`).
+
+### Sort entries (sort)
+```yaml
+sort: "latest"                 # top level: newest published_at first, ids renumbered
+```
+For pages that list items unordered. Affects the "all" file and, with `strategy: "first"`,
+the single file.
+
+### The container itself (:scope)
+```yaml
+description:
+  selector: ":scope"           # text that sits directly in the container, e.g. between <br>
+  regex: "(Ausgabe\\s*\\d+/\\d{4})"
+```
 
 ### With prefix/suffix
 ```yaml

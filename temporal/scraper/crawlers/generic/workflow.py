@@ -5,7 +5,7 @@ from temporalio import workflow
 from temporalio.common import RetryPolicy
 
 with workflow.unsafe.imports_passed_through():
-    from .activities import scrape_config
+    from .activities import save_output, scrape_config, scrape_page
 
 
 @dataclass
@@ -29,14 +29,26 @@ class GenericScraperWorkflow:
 
     @workflow.run
     async def run(self, input: GenericScraperInput) -> int:
-        # Selectors are loaded by the activity at run time, so config changes apply without a schedule update
-        return await workflow.execute_activity(
-            scrape_config,
-            input.config_path,
-            start_to_close_timeout=timedelta(seconds=input.retry.timeout_seconds),
-            retry_policy=RetryPolicy(
-                maximum_attempts=input.retry.max_attempts,
-                initial_interval=timedelta(seconds=input.retry.initial_interval_seconds),
-                backoff_coefficient=2.0,
-            ),
+        timeout = timedelta(seconds=input.retry.timeout_seconds)
+        retry = RetryPolicy(
+            maximum_attempts=input.retry.max_attempts,
+            initial_interval=timedelta(seconds=input.retry.initial_interval_seconds),
+            backoff_coefficient=2.0,
         )
+
+        # Selectors are loaded at run time, so config changes apply without a schedule update
+        config = await workflow.execute_activity(
+            scrape_config, input.config_path, start_to_close_timeout=timeout, retry_policy=retry
+        )
+        result = await workflow.execute_activity(
+            scrape_page, config, start_to_close_timeout=timeout, retry_policy=retry
+        )
+        # Several arguments go through args=, execute_activity takes only one positional argument
+        count = await workflow.execute_activity(
+            save_output,
+            args=[result.entries, result.single_entry, config],
+            start_to_close_timeout=timeout,
+            retry_policy=retry,
+        )
+        workflow.logger.info(f"{input.config_id}: Workflow completed. {count} entries saved.")
+        return count

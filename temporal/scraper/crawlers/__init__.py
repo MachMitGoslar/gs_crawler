@@ -9,7 +9,7 @@ from crawlers.kunst_in_ar import (
     crawl_artist as kunst_in_ar_crawl_artist,
     save_artist as kunst_in_ar_save_artist,
 )
-from crawlers.generic import GenericScraperWorkflow, load_generic_input, scrape_config
+from crawlers.generic import GenericScraperWorkflow, load_generic_input, save_output, scrape_config, scrape_page
 from crawlers.script import ScriptCrawlerWorkflow, ScriptInput, run_script
 from crawlers.base import CrawlerEntry, ScheduledRun
 from runtime.registry import RegistryCrawler
@@ -29,7 +29,7 @@ CRAWLERS: dict[str, CrawlerEntry] = {
 # All config crawlers (implementation: config) share this code, each with its own config YAML
 GENERIC: CrawlerEntry = {
     "workflow_class": GenericScraperWorkflow,
-    "activities": [scrape_config],
+    "activities": [scrape_config, scrape_page, save_output],
 }
 
 
@@ -37,7 +37,6 @@ GENERIC: CrawlerEntry = {
 # Value: static files next to script.py that belong into the output folder.
 SCRIPT_CRAWLERS: dict[str, list[str]] = {
     "027_erster_freitag": [],
-    "031_goslarer_geschichten": [],
     "045_naturgefahren": ["mowas.svg"],
     "073_busflotte": [],
     # html group: these scripts copy their templates, images and the UI kit themselves

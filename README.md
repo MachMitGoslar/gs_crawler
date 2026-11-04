@@ -25,7 +25,7 @@ To add/modify a crawler:
 3. Commit the changes
 
 <!-- CRAWLER_TABLE_START -->
-**Total Crawlers:** 40 (22 custom containers, 18 config-driven)
+**Total Crawlers:** 40 (21 custom containers, 19 config-driven)
 
 ### Infrastructure
 _System monitoring and management_

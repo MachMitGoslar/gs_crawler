@@ -42,7 +42,10 @@ def parse_published_at(value: Optional[str], date_format: Optional[str] = None) 
         return None
     value = value.strip()
     try:
-        if date_format:
+        if date_format == 'epoch_ms_hex':
+            # Milliseconds since 1970 as hex, e.g. the cache buster `_=19e7dce8ba3` of cm4all download links
+            parsed = datetime.fromtimestamp(int(value, 16) / 1000)
+        elif date_format:
             if '%B' in date_format or '%b' in date_format:
                 value, date_format = _german_month_to_number(value, date_format)
             has_year = '%Y' in date_format or '%y' in date_format
@@ -54,6 +57,6 @@ def parse_published_at(value: Optional[str], date_format: Optional[str] = None) 
                 parsed = parsed.replace(year=parsed.year - 1)
         else:
             parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
-    except ValueError:
+    except (ValueError, OverflowError, OSError):
         return None
     return parsed.strftime(PUBLISHED_AT_FORMAT)
