@@ -15,6 +15,8 @@ class RegistryCrawler:
     worker: str | None
     enabled: bool
     cron_expressions: list[str]
+    implementation: str          # "custom" (own code in crawlers/) or "config" (generic scraper + YAML)
+    config_dir: str | None
 
     @property
     def schedule_id(self) -> str:
@@ -22,6 +24,9 @@ class RegistryCrawler:
 
     @property
     def task_queue(self) -> str:
+        # Config crawlers share one queue, so the worker's concurrency limit covers all of them (e.g. 12 at 09:00)
+        if self.implementation == "config":
+            return "crawler-generic"
         return f"crawler-{self.id}"
 
 
@@ -39,6 +44,8 @@ def load_registry(path: str | None = None) -> list[RegistryCrawler]:
             enabled=c.get("enabled", True),
             # Several cron expressions are separated by ';' like in the old scheduler.py
             cron_expressions=[e.strip() for e in str(c.get("schedule", "")).split(";") if e.strip()],
+            implementation=c.get("implementation", "custom"),
+            config_dir=c.get("config_dir"),
         )
         for c in data["crawlers"]
     ]

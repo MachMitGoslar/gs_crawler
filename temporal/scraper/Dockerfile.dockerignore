@@ -1,0 +1,11 @@
+# Build-Kontext ist der Repo-Root (für die Engine des Generic Scrapers): nur das Nötige hineinlassen
+*
+!temporal/scraper/
+!base_images/generic_scraper/scraper.py
+!base_images/generic_scraper/config_loader.py
+!base_images/generic_scraper/date_helpers.py
+temporal/scraper/env/
+temporal/scraper/.venv/
+temporal/scraper/output/
+**/__pycache__/
+**/*.pyc

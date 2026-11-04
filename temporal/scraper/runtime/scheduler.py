@@ -15,19 +15,22 @@ from temporalio.client import (
 )
 from temporalio.service import RPCError, RPCStatusCode
 
+from crawlers.base import ScheduledRun
 from runtime.registry import RegistryCrawler
 
 # Marks a pause that comes from `enabled: false`, so re-enabling only lifts that pause and not one set in the UI
 REGISTRY_PAUSE_NOTE = "Pausiert: enabled: false in crawlers.yaml"
 
 
-async def ensure_schedule(client: Client, crawler: RegistryCrawler, workflow_class: type) -> None:
+async def ensure_schedule(client: Client, crawler: RegistryCrawler, run: ScheduledRun) -> None:
     """
     Create the schedule of a crawler or update an existing one from crawlers.yaml.
     On update only action, spec and policy are replaced; a pause set in the UI is kept.
+    A new, enabled schedule with run_on_start is triggered once, like the old containers on start.
     """
     action = ScheduleActionStartWorkflow(
-        workflow_class.run,
+        run["entry"]["workflow_class"].run,
+        args=run["args"],
         id=f"{crawler.id}-scheduled-run",
         task_queue=crawler.task_queue,
     )
@@ -53,6 +56,8 @@ async def ensure_schedule(client: Client, crawler: RegistryCrawler, workflow_cla
             ),
         )
         print(f"Schedule created: {crawler.schedule_id}" + ("" if crawler.enabled else " (paused)"))
+        if crawler.enabled and run["run_on_start"]:
+            await client.get_schedule_handle(crawler.schedule_id).trigger()
         return
     except ScheduleAlreadyRunningError:
         pass

@@ -9,6 +9,13 @@ class CrawlerEntry(TypedDict):
     workflow_class: type             # any @workflow.defn decorated class
     activities: list[Callable[..., Any]]
 
+
+class ScheduledRun(TypedDict):
+    """What a schedule starts: the crawler's code, the workflow arguments and whether to run once on creation."""
+    entry: CrawlerEntry
+    args: list[Any]
+    run_on_start: bool
+
 ACTIVITY_TIMEOUT = timedelta(seconds=60)
 ACTIVITY_RETRY = RetryPolicy(
     maximum_attempts=3,

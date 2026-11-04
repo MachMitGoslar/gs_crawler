@@ -5,14 +5,16 @@ WORKDIR /app
 
 # base: requests/bs4/lxml; media: zusätzlich Bild-Decoder aus requirements-media.txt (siehe crawlers.yaml)
 ARG VARIANT=base
-COPY requirements*.txt .
+COPY temporal/scraper/requirements*.txt .
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r requirements.txt \
     && if [ "$VARIANT" != base ]; then pip install -r "requirements-$VARIANT.txt"; fi \
     # Kein Brotli-Decoder im Image (CVE-2026-111497, siehe docs/HARDENING.md): Build bricht ab, falls eine Abhängigkeit ihn nachzieht
     && ! pip show brotli brotlicffi brotlipy >/dev/null 2>&1
 
-COPY . .
+COPY temporal/scraper/ .
+# Engine des Generic Scrapers für die Config-Crawler (eine Quelle mit base_images/generic_scraper)
+COPY base_images/generic_scraper/scraper.py base_images/generic_scraper/config_loader.py base_images/generic_scraper/date_helpers.py ./
 
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1

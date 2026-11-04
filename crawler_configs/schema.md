@@ -14,8 +14,18 @@ url: "https://example.com/page"
 base_url: "https://example.com" # Optional: for relative URL resolution
 
 # Scheduling (cron format)
+# On Temporal (`runtime: temporal` in crawlers.yaml) the schedule in crawlers.yaml applies;
+# keep both equal, the worker logs a warning if they differ.
 schedule: "0 * * * *"           # Hourly
 run_on_start: true              # Execute immediately on container start (Neccassary if container crashes to execute on restart)
+                                # Temporal: run once when the schedule is first created
+
+# Retries (optional, Temporal only; read when the worker starts)
+retry:
+  max_attempts: 3               # Default 3; only timeouts, connection errors, 5xx, 408/425/429 are retried
+  initial_interval: 5s          # Default 5s, doubles per attempt (s, m, h or plain seconds)
+  timeout: 60s                  # Default 60s per attempt
+# Not retried, the run turns red at once: 0 entries (selector broken), other 4xx, unreadable config
 
 # Selectors - CSS selectors for data extraction
 selectors:

@@ -7,7 +7,7 @@ import sys
 from temporalio.client import Client
 from temporalio.worker import Worker
 
-from crawlers import CRAWLERS
+from crawlers import has_code, scheduled_run
 from runtime.registry import load_registry
 from runtime.scheduler import ensure_schedule, remove_stale_schedules
 
@@ -31,7 +31,7 @@ async def main() -> None:
 
     registry = load_registry()
     mine = [c for c in registry if c.temporal and c.worker == group]
-    missing = [c.id for c in mine if c.id not in CRAWLERS]
+    missing = [c.id for c in mine if not has_code(c)]
     if missing:
         sys.exit(f"Kein Temporal-Code für {', '.join(missing)} (crawlers/__init__.py)")
     active = [c for c in mine if c.enabled]
@@ -43,22 +43,26 @@ async def main() -> None:
 
     # Schedules follow crawlers.yaml on every start: create, update, pause/resume, delete
     await remove_stale_schedules(client, registry)
+    runs = {crawler.id: scheduled_run(crawler) for crawler in mine}
     for crawler in mine:
-        await ensure_schedule(client, crawler, CRAWLERS[crawler.id]["workflow_class"])
+        await ensure_schedule(client, crawler, runs[crawler.id])
 
     # Activities are sync (requests); run them in threads so the event loop is never blocked
     executor = ThreadPoolExecutor(max_workers=int(os.getenv("ACTIVITY_THREADS", "16")))
 
-    # One Worker per crawler task queue, all inside this group's process
+    # One Worker per task queue, all inside this group's process; config crawlers share one queue
+    entries = {crawler.task_queue: runs[crawler.id]["entry"] for crawler in active}
     workers = [
         Worker(
             client,
-            task_queue=crawler.task_queue,
-            workflows=[CRAWLERS[crawler.id]["workflow_class"]],
-            activities=CRAWLERS[crawler.id]["activities"],
+            task_queue=task_queue,
+            workflows=[entry["workflow_class"]],
+            activities=entry["activities"],
             activity_executor=executor,
+            # Caps parallel requests per queue, e.g. when many configs start at the same minute
+            max_concurrent_activities=int(os.getenv("MAX_CONCURRENT_ACTIVITIES", "4")),
         )
-        for crawler in active
+        for task_queue, entry in entries.items()
     ]
 
     print(f"🚀 Worker group '{group}': {', '.join(c.id for c in active)}")

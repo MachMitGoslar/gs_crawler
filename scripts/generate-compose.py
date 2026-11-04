@@ -112,7 +112,7 @@ def defaults_block(mode):
     ]
 
 
-def service_lines(crawler, mode, ghcr_prefix, all_services):
+def service_lines(crawler, mode, ghcr_prefix, all_services, generic_services=()):
     """Compose-Service für einen eigenen Crawler-Container."""
     cid = crawler['id']
     lines = [f"  {get_service_name(crawler)}:", "    <<: *crawler-defaults"]
@@ -148,13 +148,15 @@ def service_lines(crawler, mode, ghcr_prefix, all_services):
     lines.append(f"    container_name: {get_container_name(crawler)}")
 
     if cid == HEALTH_MONITOR:
-        lines.append("    depends_on:")
         deps = [s for s in all_services[:3] if s]
-        for svc in ['gs_generic_scraper_simple', 'gs_generic_scraper_tschuessschule']:
+        for svc in generic_services:
             if svc not in deps:
                 deps.append(svc)
-        for dep in deps:
-            lines.append(f"      - {dep}")
+        # Config crawlers on Temporal have no generic scraper container any more
+        if deps:
+            lines.append("    depends_on:")
+            for dep in deps:
+                lines.append(f"      - {dep}")
 
     lines.append("")
     return lines
@@ -216,6 +218,7 @@ def generate_compose(registry, mode):
 
     all_services = []
     named_volumes = []
+    generic_services = [f"gs_generic_scraper_{d}" for d in sorted(config_crawlers_by_dir)]
 
     for cat_id, cat_info in categories.items():
         cat_crawlers = [c for c in by_category.get(cat_id, []) if c.get('implementation') != 'config']
@@ -226,7 +229,7 @@ def generate_compose(registry, mode):
         for crawler in cat_crawlers:
             if crawler['id'] != HEALTH_MONITOR:
                 all_services.append(get_service_name(crawler))
-            lines += service_lines(crawler, mode, ghcr_prefix, all_services)
+            lines += service_lines(crawler, mode, ghcr_prefix, all_services, generic_services)
             for volume in crawler.get('volumes', []):
                 name = volume.split(':')[0]
                 if not name.startswith(('.', '/')) and name not in named_volumes:
@@ -263,7 +266,8 @@ def temporal_worker_lines(group, settings, crawlers, ghcr_prefix):
         "    <<: *hardening",
         f"    image: {image}:latest",
         "    build:",
-        "      context: ./temporal/scraper",
+        "      context: .",
+        "      dockerfile: temporal/scraper/Dockerfile",
         "      args:",
         f"        VARIANT: {variant}",
         '    user: "${CRAWLER_UID:?CRAWLER_UID fehlt (siehe .env.example)}:${CRAWLER_GID:?CRAWLER_GID fehlt (siehe .env.example)}"',
@@ -280,11 +284,16 @@ def temporal_worker_lines(group, settings, crawlers, ghcr_prefix):
         "      - REGISTRY_FILE=/app/crawlers.yaml",
         f"      - WORKER_GROUP={group}",
     ]
+    has_configs = any(c.get('implementation') == 'config' for c in crawlers)
+    if has_configs:
+        lines.append("      - CONFIG_ROOT=/app/crawler_configs")
     # Secrets einzeln durchreichen statt env_file: .env, damit andere Gruppen sie nie sehen
     for secret in settings.get('secrets', []):
         lines.append(f"      - {secret}=${{{secret}:?{secret} fehlt (siehe .env.example)}}")
     lines.append("    volumes:")
     lines += bind_mount("./crawlers.yaml", "/app/crawlers.yaml", read_only=True)
+    if has_configs:
+        lines += bind_mount("./crawler_configs", "/app/crawler_configs", read_only=True)
     for crawler in sorted(crawlers, key=lambda c: c['id']):
         cid = crawler['id']
         lines += bind_mount(f"{CRAWLER_ROOT}/{cid}", f"/app/output/{cid}")

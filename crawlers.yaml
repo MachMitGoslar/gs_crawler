@@ -128,6 +128,8 @@ crawlers:
       - "002_gz/002_goslarsche-alle.json"
     implementation: config
     config_dir: simple
+    runtime: temporal
+    worker: generic
 
   - id: "040_hp"
     name: "Harzer Panorama"
@@ -205,6 +207,8 @@ crawlers:
       - "041_immenrode/041_immenrode.json"
     implementation: config
     config_dir: simple
+    runtime: temporal
+    worker: generic
   
   - id: "086_liebenburg"
     name: "Liebenburg aktuelle Mitteilungen"
@@ -218,6 +222,8 @@ crawlers:
       - "086_liebenburg/086_liebenburg_alle.json"
     implementation: config
     config_dir: simple
+    runtime: temporal
+    worker: generic
 
   - id: "087_langelsheim"
     name: "Langelsheim aktuelle Mitteilungen"
@@ -231,6 +237,8 @@ crawlers:
       - "087_langelsheim/087_langelsheim_alle.json"
     implementation: config
     config_dir: simple
+    runtime: temporal
+    worker: generic
 
   - id: "088_braunlage"
     name: "Braunlage Mitteilungen"
@@ -244,6 +252,8 @@ crawlers:
       - "088_braunlage/088_braunlage_alle.json"
     implementation: config
     config_dir: simple
+    runtime: temporal
+    worker: generic
 
   - id: "089_seesen"
     name: "Seesen Mitteilungen"
@@ -257,6 +267,8 @@ crawlers:
       - "089_seesen/089_seesen_alle.json"
     implementation: config
     config_dir: simple
+    runtime: temporal
+    worker: generic
 
   - id: "090_bad_harzburg"
     name: "Bad Harzburg aktuelle Mitteilungen"
@@ -270,6 +282,8 @@ crawlers:
       - "090_bad_harzburg/090_bad_harzburg_alle.json"
     implementation: config
     config_dir: simple
+    runtime: temporal
+    worker: generic
 
   - id: "057_cvd"
     name: "CVD Goslar Nachrichten"
@@ -283,6 +297,8 @@ crawlers:
       - "057_cvd/057_cvd_alle.json"
     implementation: config
     config_dir: simple
+    runtime: temporal
+    worker: generic
 
   - id: "059_bbs"
     name: "BBS Goslar-Bassgeige Beiträge"
@@ -296,6 +312,8 @@ crawlers:
       - "059_bbs/059_bbs_alle.json"
     implementation: config
     config_dir: simple
+    runtime: temporal
+    worker: generic
 
   - id: "092_lewerdaele"
     name: "Lewer-Daele Veranstaltungen"
@@ -309,6 +327,8 @@ crawlers:
       - "092_lewerdaele/092_lewerdaele_alle.json"
     implementation: config
     config_dir: simple
+    runtime: temporal
+    worker: generic
 
   - id: "106_ratsgymnasium"
     name: "Ratsgymnasium Goslar Beiträge"
@@ -322,6 +342,8 @@ crawlers:
       - "106_ratsgymnasium/106_ratsgymnasium_alle.json"
     implementation: config
     config_dir: simple
+    runtime: temporal
+    worker: generic
 
   - id: "044_wiedelah"
     name: "Wiedelah Events"
@@ -335,6 +357,8 @@ crawlers:
       - "044_wiedelah/044-wiedelah_alle.json"
     implementation: config
     config_dir: simple
+    runtime: temporal
+    worker: generic
 
   - id: "048_jerstedt"
     name: "Jerstedt News"
@@ -349,6 +373,8 @@ crawlers:
     disabled_reason: "jerstedt.de liefert nur das selbstsignierte Standardzertifikat des Hosters (CN=webslave.ispgateway.de); TLS-Pruefung schlaegt fehl. Reaktivieren, sobald die Seite ein gueltiges Zertifikat hat."
     implementation: config
     config_dir: simple
+    runtime: temporal
+    worker: generic
 
   # === COMMUNITY & VOLUNTEERING ===
   - id: "031_goslarer_geschichten"
@@ -449,6 +475,8 @@ crawlers:
       - "050_tschuessschule_studium/050-tschuessschule-studium-alle.json"
     implementation: config
     config_dir: tschuessschule
+    runtime: temporal
+    worker: generic
 
   - id: "051_vhs"
     name: "VHS Kurse"
@@ -462,6 +490,8 @@ crawlers:
       - "051_vhs/051_vhs-alle.json"
     implementation: config
     config_dir: simple
+    runtime: temporal
+    worker: generic
 
   - id: "052_vhs_kinderuni"
     name: "VHS Kinderuni"
@@ -475,6 +505,8 @@ crawlers:
       - "052_vhs_kinderuni/052_vhs_kinderuni_alle.json"
     implementation: config
     config_dir: simple
+    runtime: temporal
+    worker: generic
 
   - id: "053_tschuessschule_praktikum"
     name: "TschüssSchule Praktikum"
@@ -488,6 +520,8 @@ crawlers:
       - "053_tschuessschule_praktikum/053-tschuessschule-praktikum-alle.json"
     implementation: config
     config_dir: tschuessschule
+    runtime: temporal
+    worker: generic
 
   - id: "054_tschuessschule_ausbildung"
     name: "TschüssSchule Ausbildung"
@@ -501,6 +535,8 @@ crawlers:
       - "054_tschuessschule_ausbildung/054-tschuessschule-ausbildung-alle.json"
     implementation: config
     config_dir: tschuessschule
+    runtime: temporal
+    worker: generic
 
   # === SPECIALIZED ===
   - id: "032_webcams_goslar"

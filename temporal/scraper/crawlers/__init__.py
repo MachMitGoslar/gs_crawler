@@ -9,9 +9,11 @@ from crawlers.kunst_in_ar import (
     crawl_artist as kunst_in_ar_crawl_artist,
     save_artist as kunst_in_ar_save_artist,
 )
-from crawlers.base import CrawlerEntry
+from crawlers.generic import GenericScraperWorkflow, load_generic_input, scrape_config
+from crawlers.base import CrawlerEntry, ScheduledRun
+from runtime.registry import RegistryCrawler
 
-# Temporal code per crawler, keyed by its id in crawlers.yaml
+# Temporal code per custom crawler, keyed by its id in crawlers.yaml
 CRAWLERS: dict[str, CrawlerEntry] = {
     "001_senioren": {
         "workflow_class": SeniorenCrawlerWorkflow,
@@ -22,3 +24,21 @@ CRAWLERS: dict[str, CrawlerEntry] = {
         "activities": [kunst_in_ar_crawl_artists, kunst_in_ar_crawl_artist, kunst_in_ar_save_artist],
     },
 }
+
+# All config crawlers (implementation: config) share this code, each with its own config YAML
+GENERIC: CrawlerEntry = {
+    "workflow_class": GenericScraperWorkflow,
+    "activities": [scrape_config],
+}
+
+
+def has_code(crawler: RegistryCrawler) -> bool:
+    return crawler.implementation == "config" or crawler.id in CRAWLERS
+
+
+def scheduled_run(crawler: RegistryCrawler) -> ScheduledRun:
+    if crawler.implementation == "config":
+        workflow_input, run_on_start = load_generic_input(crawler)
+        return {"entry": GENERIC, "args": [workflow_input], "run_on_start": run_on_start}
+    # Custom crawlers ran once on container start before (RUN_ON_START of the old scheduler.py)
+    return {"entry": CRAWLERS[crawler.id], "args": [], "run_on_start": True}

@@ -20,11 +20,133 @@ x-hardening: &hardening
 
 services:
 
+  crawler_worker_generic:
+    <<: *hardening
+    image: ghcr.io/machmitgoslar/gs_crawler_temporal_worker:latest
+    build:
+      context: .
+      dockerfile: temporal/scraper/Dockerfile
+      args:
+        VARIANT: base
+    user: "${CRAWLER_UID:?CRAWLER_UID fehlt (siehe .env.example)}:${CRAWLER_GID:?CRAWLER_GID fehlt (siehe .env.example)}"
+    # Nur Frontend-Netz: Temporal-API und Internet, kein Zugriff auf Postgres
+    networks:
+      - temporal-frontend
+    depends_on:
+      temporal:
+        condition: service_healthy
+    environment:
+      - TEMPORAL_HOST=temporal
+      - TEMPORAL_PORT=7233
+      - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
+      - REGISTRY_FILE=/app/crawlers.yaml
+      - WORKER_GROUP=generic
+      - CONFIG_ROOT=/app/crawler_configs
+    volumes:
+      - type: bind
+        source: ./crawlers.yaml
+        target: /app/crawlers.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./crawler_configs
+        target: /app/crawler_configs
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/002_gz
+        target: /app/output/002_gz
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/041_immenrode
+        target: /app/output/041_immenrode
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/044_wiedelah
+        target: /app/output/044_wiedelah
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/050_tschuessschule_studium
+        target: /app/output/050_tschuessschule_studium
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/051_vhs
+        target: /app/output/051_vhs
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/052_vhs_kinderuni
+        target: /app/output/052_vhs_kinderuni
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/053_tschuessschule_praktikum
+        target: /app/output/053_tschuessschule_praktikum
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/054_tschuessschule_ausbildung
+        target: /app/output/054_tschuessschule_ausbildung
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/057_cvd
+        target: /app/output/057_cvd
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/059_bbs
+        target: /app/output/059_bbs
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/086_liebenburg
+        target: /app/output/086_liebenburg
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/087_langelsheim
+        target: /app/output/087_langelsheim
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/088_braunlage
+        target: /app/output/088_braunlage
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/089_seesen
+        target: /app/output/089_seesen
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/090_bad_harzburg
+        target: /app/output/090_bad_harzburg
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/092_lewerdaele
+        target: /app/output/092_lewerdaele
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/106_ratsgymnasium
+        target: /app/output/106_ratsgymnasium
+        bind:
+          create_host_path: false
+
   crawler_worker_data:
     <<: *hardening
     image: ghcr.io/machmitgoslar/gs_crawler_temporal_worker:latest
     build:
-      context: ./temporal/scraper
+      context: .
+      dockerfile: temporal/scraper/Dockerfile
       args:
         VARIANT: base
     user: "${CRAWLER_UID:?CRAWLER_UID fehlt (siehe .env.example)}:${CRAWLER_GID:?CRAWLER_GID fehlt (siehe .env.example)}"
