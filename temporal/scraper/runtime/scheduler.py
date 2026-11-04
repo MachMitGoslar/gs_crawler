@@ -63,15 +63,29 @@ async def ensure_schedule(client: Client, crawler: RegistryCrawler, run: Schedul
         pass
 
     handle = client.get_schedule_handle(crawler.schedule_id)
+    orphaned: list[str] = []
 
     async def update_schedule(input: ScheduleUpdateInput) -> ScheduleUpdate:
         schedule = input.description.schedule
+        old = schedule.action
+        # Crawler moved to another workflow type or queue: runs still open on the old queue have no worker
+        # any more and, with overlap SKIP, would block every further run of this schedule
+        if isinstance(old, ScheduleActionStartWorkflow) and (old.workflow, old.task_queue) != (action.workflow, action.task_queue):
+            orphaned.extend(r.workflow_id for r in input.description.info.running_actions)
         schedule.action = action
         schedule.spec = spec
         schedule.policy = policy
         return ScheduleUpdate(schedule=schedule)
 
     await handle.update(update_schedule)
+
+    for workflow_id in orphaned:
+        try:
+            await client.get_workflow_handle(workflow_id).terminate(reason=f"{crawler.id} läuft jetzt auf {crawler.task_queue}")
+            print(f"Terminated orphaned run: {workflow_id}")
+        except RPCError as e:
+            if e.status != RPCStatusCode.NOT_FOUND:
+                raise
 
     state = (await handle.describe()).schedule.state
     if not crawler.enabled and not state.paused:
