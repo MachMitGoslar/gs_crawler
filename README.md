@@ -50,7 +50,7 @@ _Event calendars and activities_
 |:---|:-----|:-----|:---------|:-------------|
 | 004_zufaellig-nix-vor | Zufällig nix vor? | Suggestion Feed | Täglich 07:00 | `004_zufaellig-nix-vor/ui-kit/goslar-ui.css, 004...` |
 | 014_kunst_in_ar | Kunst in AR | Event Crawler | Täglich 08:00 | `014_kunst_in_ar/017-kunst-in-ar-single.json` |
-| 019_was_app | WasApp Community | Community Feed | Alle 3 Minuten | `019_was_app/019_was_app.json, 019_was_app/019_w...` |
+| 019_was_app | WasApp Community | Community Feed | Stündlich | `019_was_app/019_was_app.json, 019_was_app/019_w...` |
 | 027_erster_freitag | Erster Freitag Events | Event Crawler | Täglich 09:00 | `027_erster_freitag/027-erster-freitag.json` |
 | 070_wochenmarkt | Wochenmarkt Goslar | Market Crawler | Alle 2 Stunden | `070_wochenmarkt/070_wochenmarkt_card.json, 070_...` |
 

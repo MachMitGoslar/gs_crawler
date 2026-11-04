@@ -47,7 +47,7 @@ Das GS Crawler System besteht aus 24 Docker Containern, die verschiedene Website
 
 #### 019_was_app - WasApp Projekt-Updates
 - **Laufzeit:** Config-Crawler `crawler_configs/simple/019_was_app.yaml`, Temporal-Worker `generic`
-- **Cron:** `*/3 * * * *` (alle 3 Minuten)
+- **Cron:** `0 * * * *` (stündlich)
 - **Aufgabe:** Neuestes Projekt-Update der Goslar App (Timeline „Projektentwicklung“)
 - **Quelle:** https://machmit.goslar.de/projects/01-goslar-app
 - **Output:** `019_was_app.json` (neuestes Update), `019_was_app_alle.json` (alle Updates)
@@ -206,9 +206,8 @@ Das GS Crawler System besteht aus 24 Docker Containern, die verschiedene Website
 
 | Intervall | Anzahl Container | Container |
 |-----------|------------------|-----------|
-| **Alle 3 Minuten** | 1 | 019_was_app |
 | **Alle 15 Minuten** | 1 | 045_naturgefahren |
-| **Stündlich** | 2 | 002_gz, 035_talsperren |
+| **Stündlich** | 3 | 002_gz, 019_was_app, 035_talsperren |
 | **Täglich um 02:00** | 1 | 001_senioren |
 | **2x täglich (02:00 & 14:00)** | 7 | 002_fepa, 040_hp, 041_immenrode, 042_freiwilligen, 044_wiedelah, 047_bodenwasser, 048_jerstedt |
 | **Täglich um 06:00** | 3 | 050_tschuessschule_studium, 053_tschuessschule_praktikum, 054_tschuessschule_ausbildung |

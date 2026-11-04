@@ -182,8 +182,8 @@ crawlers:
     category: events
     type: "Community Feed"
     source: "https://machmit.goslar.de/projects/01-goslar-app"
-    schedule: "*/3 * * * *"
-    schedule_human: "Alle 3 Minuten"
+    schedule: "0 * * * *"
+    schedule_human: "Stündlich"
     expected_files:
       - "019_was_app/019_was_app.json"
       - "019_was_app/019_was_app_alle.json"
