@@ -159,6 +159,8 @@ crawlers:
       - "004_zufaellig-nix-vor/004_zufaellig-nix-vor.html"
       - "004_zufaellig-nix-vor/004_zufaellig-nix-vor-alle.html"
     implementation: custom
+    runtime: temporal
+    worker: html
 
   - id: "014_kunst_in_ar"
     name: "Kunst in AR"
@@ -454,6 +456,8 @@ crawlers:
       - "046_bio_stadt_goslar/046_bio_stadt_goslar_index.html"
       - "046_bio_stadt_goslar/046_bio_stadt_goslar_detail.html"
     implementation: custom
+    runtime: temporal
+    worker: html
     notes: "Infos rund um Bio in Goslar (4 Unterseiten als Teaser) sowie Bio-Einkaufsführer als eigene Standorte-Index-Datei mit je einer Detail-JSON pro Ort (JSON-Routing wie bei 070_wochenmarkt: card -> alle -> standorte -> Detail). Standorte kommen live aus dem öffentlichen ArcGIS-FeatureServer hinter der Bio-Einkaufsführer-Karte auf goslar.de (kein PDF-Parsing)."
 
   - id: "047_bodenwasser"
@@ -588,6 +592,8 @@ crawlers:
       - "056_serviceportal/056_serviceportal_termin.html"
       - "056_serviceportal/056_serviceportal_image.png"
     implementation: custom
+    runtime: temporal
+    worker: html
 
   - id: "060_defi_kataster"
     name: "Defibrillatoren Kataster"
@@ -603,6 +609,8 @@ crawlers:
         - "060_defi_kataster/script.js"
         - "060_defi_kataster/style.css"
     implementation: custom
+    runtime: temporal
+    worker: html
 
   - id: "080_bereitschaftsdienste"
     name: "Bereitschaftsdienste Goslar"
@@ -621,6 +629,8 @@ crawlers:
       - "080_bereitschaftsdienste/080_bereitschaftsdienste_staedtisch.html"
       - "080_bereitschaftsdienste/080_bereitschaftsdienste_sicherheit.html"
     implementation: custom
+    runtime: temporal
+    worker: html
 
 
   # === MARKET DATA ===
@@ -671,6 +681,8 @@ crawlers:
       - "072_karriere/jobs.js"
     ports: []
     implementation: custom
+    runtime: temporal
+    worker: html
     notes: "Statischer Karriereportal-Export fuer Landkreis Goslar. Laedt stündlich Jobdaten und schreibt HTML plus JSON nach /app/output."
 
   # === MOBILITÄT & VERKEHR ===

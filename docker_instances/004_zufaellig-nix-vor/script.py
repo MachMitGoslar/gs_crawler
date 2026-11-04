@@ -1,3 +1,4 @@
+import os
 import hashlib
 import json
 import shutil
@@ -9,14 +10,15 @@ from urllib.request import Request, urlopen
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-OUTPUT_DIR = Path("/app/output")
+# OUTPUT_DIR/UI_KIT_DIR setzt der Temporal-Worker; im alten Container bleiben die Pfade unter /app
+OUTPUT_DIR = Path(os.environ.get("OUTPUT_DIR", "/app/output"))
 SOURCE_JSON_FILE = "004_zufaellig-nix-vor-alle.json"
 EXPORT_JSON_FILE = "004_zufaellig-nix-vor.json"
 EXPORT_ALL_JSON_FILE = "004_zufaellig-nix-vor-alle.json"
 EXPORT_HTML_FILE = "004_zufaellig-nix-vor.html"
 EXPORT_ALL_HTML_FILE = "004_zufaellig-nix-vor-alle.html"
 INDEX_HTML_URL = "https://crawler.goslar.app/crawler/004_zufaellig-nix-vor/004_zufaellig-nix-vor.html"
-UI_KIT_DIR = SCRIPT_DIR / "ui-kit"
+UI_KIT_DIR = Path(os.environ.get("UI_KIT_DIR", SCRIPT_DIR / "ui-kit"))
 EXPORT_UI_KIT_FILES = ["goslar-ui.css", "goslar-ui.js"]
 EMBED_CHECK_TIMEOUT_SECONDS = 6
 PUBLIC_ORIGIN = "{uri.scheme}://{uri.netloc}".format(uri=urlparse(INDEX_HTML_URL))

@@ -40,6 +40,13 @@ SCRIPT_CRAWLERS: dict[str, list[str]] = {
     "031_goslarer_geschichten": [],
     "045_naturgefahren": ["mowas.svg"],
     "073_busflotte": [],
+    # html group: these scripts copy their templates, images and the UI kit themselves
+    "004_zufaellig-nix-vor": [],
+    "046_bio_stadt_goslar": [],
+    "056_serviceportal": [],
+    "060_defi_kataster": [],
+    "072_karriere": [],
+    "080_bereitschaftsdienste": [],
 }
 
 SCRIPT: CrawlerEntry = {

@@ -17,6 +17,8 @@ COPY temporal/scraper/ .
 COPY base_images/generic_scraper/scraper.py base_images/generic_scraper/config_loader.py base_images/generic_scraper/date_helpers.py ./
 # Unveränderte script.py der alten Crawler-Container (Lift and Shift, crawlers/script); Auswahl in Dockerfile.dockerignore
 COPY docker_instances/ /app/scripts/
+# Gemeinsames UI-Kit der HTML-Crawler (früher im Base-Image python_basic_crawler)
+COPY base_images/python_basic_crawler/goslar-ui.css base_images/python_basic_crawler/goslar-ui.js /app/ui-kit/
 
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -24,5 +26,6 @@ ENV PYTHONDONTWRITEBYTECODE=1
 ENV HOME=/tmp
 ENV SCRIPTS_ROOT=/app/scripts
 ENV OUTPUT_ROOT=/app/output
+ENV UI_KIT_DIR=/app/ui-kit
 
 CMD ["python", "main.py"]

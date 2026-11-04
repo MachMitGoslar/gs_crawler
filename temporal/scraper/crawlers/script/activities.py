@@ -46,6 +46,8 @@ def run_script(input: ScriptInput) -> None:
         "PYTHONDONTWRITEBYTECODE": "1",
         "OUTPUT_DIR": str(output),
     }
+    if os.getenv("UI_KIT_DIR"):
+        env["UI_KIT_DIR"] = os.environ["UI_KIT_DIR"]
     started = time.time()
     try:
         proc = subprocess.run(

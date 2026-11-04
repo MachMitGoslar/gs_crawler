@@ -1,8 +1,5 @@
 FROM ghcr.io/machmitgoslar/gs_crawler_python_basic_crawler:latest
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
 
 COPY api_clients.py .
 COPY config.py .

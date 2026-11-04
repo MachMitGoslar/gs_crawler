@@ -1,5 +1,6 @@
-"""Statischer Export des Karriereportals nach /app/output."""
+"""Statischer Export des Karriereportals nach OUTPUT_DIR (Standard /app/output)."""
 
+import os
 import json
 import shutil
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -12,8 +13,9 @@ from jobs_logic import build_ba_job_url, build_jobs_payload, normalize_external_
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-OUTPUT_DIR = Path("/app/output")
-UI_KIT_DIR = SCRIPT_DIR / "ui-kit"
+# OUTPUT_DIR/UI_KIT_DIR setzt der Temporal-Worker; im alten Container bleiben die Pfade unter /app
+OUTPUT_DIR = Path(os.environ.get("OUTPUT_DIR", "/app/output"))
+UI_KIT_DIR = Path(os.environ.get("UI_KIT_DIR", SCRIPT_DIR / "ui-kit"))
 LOGO_OUTPUT_DIR = OUTPUT_DIR / "072_logos"
 LOGO_MANIFEST_FILE = LOGO_OUTPUT_DIR / "manifest.json"
 CARD_JSON_FILE = "072_karriere_card.json"
@@ -80,8 +82,6 @@ def logo_suffix(content_type: str) -> str:
         return ".png"
     if "jpeg" in normalized or "jpg" in normalized:
         return ".jpg"
-    if "svg" in normalized:
-        return ".svg"
     return ".webp"
 
 
@@ -97,6 +97,11 @@ def fetch_logo_asset(logo_hash: str) -> tuple[str, str | None]:
         print(f"Logo konnte nicht geladen werden ({logo_hash[:16]}...): {exc}")
         return logo_hash, None
 
+    # SVG kann Skript enthalten und läge im Docroot unter unserer Domain: Arbeitgeber-SVGs nicht übernehmen
+    if "svg" in content_type.casefold():
+        print(f"Logo als SVG übersprungen ({logo_hash[:16]}...)")
+        return logo_hash, None
+
     filename = logo_filename(logo_hash, content_type)
     target = LOGO_OUTPUT_DIR / filename
     target.write_bytes(body)
@@ -106,6 +111,11 @@ def fetch_logo_asset(logo_hash: str) -> tuple[str, str | None]:
 def export_logos(jobs: list[dict]) -> dict[str, str | None]:
     logo_hashes = sorted({extract_logo_hash(job) for job in jobs if extract_logo_hash(job)})
     manifest = load_logo_manifest()
+    # SVG-Logos aus früheren Läufen entfernen und neu bewerten
+    for logo_hash, relative_path in list(manifest.items()):
+        if relative_path and relative_path.casefold().endswith(".svg"):
+            (LOGO_OUTPUT_DIR / Path(relative_path).name).unlink(missing_ok=True)
+            del manifest[logo_hash]
     missing_hashes = [logo_hash for logo_hash in logo_hashes if logo_hash not in manifest]
 
     if missing_hashes:

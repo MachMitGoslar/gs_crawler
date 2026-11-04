@@ -1,3 +1,4 @@
+import os
 import json
 import shutil
 from datetime import datetime
@@ -7,7 +8,10 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent.parent
 
-if Path("/app/output").exists():
+# OUTPUT_DIR/UI_KIT_DIR setzt der Temporal-Worker; im alten Container bleiben die Pfade unter /app
+if os.environ.get("OUTPUT_DIR"):
+    OUTPUT_DIR = Path(os.environ["OUTPUT_DIR"])
+elif Path("/app/output").exists():
     OUTPUT_DIR = Path("/app/output")
 else:
     OUTPUT_DIR = REPO_ROOT / "httpdocs" / "crawler" / "060_defi_kataster"
@@ -91,7 +95,7 @@ def publish_ui_kit():
 
 
 def resolve_ui_kit_dir():
-    image_ui_kit_dir = Path("/app/ui-kit")
+    image_ui_kit_dir = Path(os.environ.get("UI_KIT_DIR", "/app/ui-kit"))
     if image_ui_kit_dir.exists():
         return image_ui_kit_dir
     return REPO_ROOT / "base_images" / "python_basic_crawler"

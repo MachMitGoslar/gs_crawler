@@ -1,3 +1,4 @@
+import os
 import json
 import shutil
 from datetime import datetime
@@ -5,8 +6,9 @@ from pathlib import Path
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-OUTPUT_DIR = Path("/app/output")
-UI_KIT_DIR = SCRIPT_DIR / "ui-kit"
+# OUTPUT_DIR/UI_KIT_DIR setzt der Temporal-Worker; im alten Container bleiben die Pfade unter /app
+OUTPUT_DIR = Path(os.environ.get("OUTPUT_DIR", "/app/output"))
+UI_KIT_DIR = Path(os.environ.get("UI_KIT_DIR", SCRIPT_DIR / "ui-kit"))
 
 IMAGE_URL = "https://crawler.goslar.app/crawler/056_serviceportal/056_serviceportal_image.png"
 EXPORT_JSON_FILE = "056-serviceportal.json"

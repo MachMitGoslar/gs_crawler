@@ -4,8 +4,16 @@
 !base_images/generic_scraper/scraper.py
 !base_images/generic_scraper/config_loader.py
 !base_images/generic_scraper/date_helpers.py
-!docker_instances/*/script.py
-!docker_instances/045_naturgefahren/mowas.svg
+!base_images/python_basic_crawler/goslar-ui.css
+!base_images/python_basic_crawler/goslar-ui.js
+# Crawler-Ordner mit Skripten und ihren statischen Dateien (HTML-Vorlagen, Bilder, Daten), ohne Build-Reste
+!docker_instances/
+docker_instances/**/Dockerfile
+docker_instances/**/requirements.txt
+docker_instances/**/crontab
+docker_instances/**/*_bak
+docker_instances/**/.venv/
+docker_instances/**/output/
 temporal/scraper/env/
 temporal/scraper/.venv/
 temporal/scraper/output/

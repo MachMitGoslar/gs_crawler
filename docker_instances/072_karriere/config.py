@@ -79,12 +79,6 @@ OPEN_DATA_BUNDESLAND_CODE_STUDIUM = "NI"
 STUDIUM_API_URL = "https://rest.arbeitsagentur.de/infosysbub/studisu/pc/v1/studienangebote"
 STUDIUM_API_KEY = "infosysbub-studisu"
 
-SSL_RETRY_ERROR_MARKERS = (
-    "CERTIFICATE_VERIFY_FAILED",
-    "self-signed certificate",
-    "unable to get local issuer certificate",
-)
-
 LANDKREIS_GOSLAR_LOCATION_TOKENS = {
     "goslar",
     "bad harzburg",

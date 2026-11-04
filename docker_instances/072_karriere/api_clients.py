@@ -1,13 +1,11 @@
 """HTTP-nahe API-Clients für Jobsuche, Studiensuche und Logo-Fetches."""
 
 import json
-import ssl
-import subprocess
 from base64 import b64encode
 from typing import Any
-from urllib.error import URLError
 from urllib.parse import quote, urlencode
-from urllib.request import Request, urlopen
+
+import requests
 
 from config import (
     ALLOWED_BUNDESAPI_FILTERS,
@@ -20,51 +18,32 @@ from config import (
     LANDKREIS_GOSLAR_SEARCH_LOCATIONS,
     LANDKREIS_GOSLAR_SEARCH_PLACES,
     OPEN_DATA_BUNDESLAND_CODE_STUDIUM,
-    SSL_RETRY_ERROR_MARKERS,
     STUDIUM_API_KEY,
     STUDIUM_API_URL,
 )
 
 
-def create_verified_ssl_context() -> ssl.SSLContext:
-    """Erzeugt einen regulär verifizierenden SSL-Kontext, optional mit certifi."""
+# Immer mit Zertifikatsprüfung: Die Logos landen im Docroot, ein Abruf ohne TLS-Prüfung
+# würde fremden Inhalt unter unserer Domain ausliefern. Kein curl mehr (zog libbrotli ins Image).
+def http_get(url: str, headers: dict[str, str], timeout: int = DEFAULT_TIMEOUT_SECONDS) -> requests.Response:
+    response = requests.get(url, headers=headers, timeout=timeout)
+    if response.status_code != 200:
+        raise RuntimeError(f"HTTP {response.status_code}: {response.text[:300]}")
+    return response
+
+
+def fetch_json(url: str, headers: dict[str, str]) -> dict[str, Any]:
+    response = http_get(url, headers)
     try:
-        import certifi
-    except ImportError:
-        return ssl.create_default_context()
-    return ssl.create_default_context(cafile=certifi.where())
-
-
-def create_insecure_ssl_context() -> ssl.SSLContext:
-    """Erzeugt einen SSL-Kontext ohne Zertifikatsprüfung als Fallback."""
-    context = ssl.create_default_context()
-    context.check_hostname = False
-    context.verify_mode = ssl.CERT_NONE
-    return context
-
-
-def should_retry_without_verification(error: URLError) -> bool:
-    """Erkennt SSL-Fehler, bei denen ein unverified Retry sinnvoll ist."""
-    error_text = str(error.reason if getattr(error, "reason", None) else error)
-    return any(marker in error_text for marker in SSL_RETRY_ERROR_MARKERS)
-
-
-def open_url_with_ssl_fallback(request: Request, timeout: int):
-    """Öffnet eine URL mit TLS-Prüfung und optionalem SSL-Fallback."""
-    try:
-        return urlopen(request, timeout=timeout, context=create_verified_ssl_context())
-    except URLError as exc:
-        if not should_retry_without_verification(exc):
-            raise
-        return urlopen(request, timeout=timeout, context=create_insecure_ssl_context())
+        return response.json()
+    except ValueError as exc:
+        raise RuntimeError(f"invalid JSON from {url}: {response.text[:400]}") from exc
 
 
 def fetch_bytes(url: str, headers: dict[str, str], timeout: int = DEFAULT_TIMEOUT_SECONDS) -> tuple[bytes, str]:
     """Lädt Binärdaten von einer URL und gibt Body plus Content-Type zurück."""
-    request = Request(url, headers=headers, method="GET")
-    with open_url_with_ssl_fallback(request, timeout) as response:
-        content_type = response.headers.get("Content-Type", "application/octet-stream")
-        return response.read(), content_type
+    response = http_get(url, headers, timeout)
+    return response.content, response.headers.get("Content-Type", "application/octet-stream")
 
 
 def fetch_jobs(filters: dict[str, str], offer_type: str | None = None) -> list[dict[str, Any]]:
@@ -140,36 +119,8 @@ def fetch_job_detail(refnr: str) -> dict[str, Any]:
 
 
 def fetch_bundesapi_json(url: str) -> dict[str, Any]:
-    """Ruft einen JSON-Endpunkt der BA-Jobsuche per curl auf."""
-    command = [
-        "curl",
-        "-sS",
-        "-H",
-        f"X-API-Key: {BUNDESAPI_KEY}",
-        "-H",
-        "Accept: application/json",
-        "-w",
-        "\n%{http_code}",
-        url,
-    ]
-    completed = subprocess.run(
-        command,
-        capture_output=True,
-        text=True,
-        timeout=DEFAULT_TIMEOUT_SECONDS,
-        check=False,
-    )
-    if completed.returncode != 0:
-        raise RuntimeError(f"curl failed with exit code {completed.returncode}: {completed.stderr.strip()}")
-    if "\n" not in completed.stdout:
-        raise RuntimeError(f"invalid response from BundesAPI: {completed.stdout[:300]}")
-    body, status_code = completed.stdout.rsplit("\n", 1)
-    if status_code != "200":
-        raise RuntimeError(f"HTTP {status_code}: {body[:300]}")
-    try:
-        return json.loads(body)
-    except json.JSONDecodeError as exc:
-        raise RuntimeError(f"invalid JSON from BundesAPI: {body[:400]}") from exc
+    """Ruft einen JSON-Endpunkt der BA-Jobsuche auf."""
+    return fetch_json(url, {"X-API-Key": BUNDESAPI_KEY, "Accept": "application/json"})
 
 
 def fetch_logo(logo_hash: str) -> tuple[bytes, str]:
@@ -219,32 +170,7 @@ def build_dedupe_key(item: dict[str, Any]) -> str:
 
 def fetch_open_data_json(url: str, api_key: str, query: dict[str, Any]) -> dict[str, Any]:
     """Ruft einen JSON-Endpunkt der BundesAPI-Open-Data-Schnittstellen ab."""
-    command = [
-        "curl",
-        "-sS",
-        "-H",
-        f"X-API-Key: {api_key}",
-        "-H",
-        "Accept: application/json, application/hal+json;q=0.9, */*;q=0.8",
-        "-w",
-        "\n%{http_code}",
+    return fetch_json(
         f"{url}?{urlencode(query)}",
-    ]
-    completed = subprocess.run(
-        command,
-        capture_output=True,
-        text=True,
-        timeout=DEFAULT_TIMEOUT_SECONDS,
-        check=False,
+        {"X-API-Key": api_key, "Accept": "application/json, application/hal+json;q=0.9, */*;q=0.8"},
     )
-    if completed.returncode != 0:
-        raise RuntimeError(f"curl failed with exit code {completed.returncode}: {completed.stderr.strip()}")
-    if "\n" not in completed.stdout:
-        raise RuntimeError(f"invalid response from upstream: {completed.stdout[:300]}")
-    body, status_code = completed.stdout.rsplit("\n", 1)
-    if status_code != "200":
-        raise RuntimeError(f"HTTP {status_code}: {body[:300]}")
-    try:
-        return json.loads(body)
-    except json.JSONDecodeError as exc:
-        raise RuntimeError(f"invalid JSON from upstream: {body[:400]}") from exc
