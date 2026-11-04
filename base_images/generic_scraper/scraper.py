@@ -90,22 +90,27 @@ def scrape_simple(soup: BeautifulSoup, config: Dict[str, Any]) -> List[Dict[str,
     containers = soup.select(container_selector)
     print(f"Found {len(containers)} items for {config['id']}")
 
+    def field(container, name):
+        # `from_page: true` reads the field from the whole page, e.g. a hero image shared by all entries
+        selector_config = get_selector_config(selectors, name)
+        return extract_value(soup if selector_config.get('from_page') else container, selector_config, base_url)
+
     entries = []
     for index, container in enumerate(containers):
         published_config = get_selector_config(selectors, 'published_at')
         published_at = None
         if published_config.get('selector'):
-            raw_date = extract_value(container, published_config, base_url)
+            raw_date = field(container, 'published_at')
             published_at = parse_published_at(raw_date, published_config.get('date_format'))
             if raw_date and not published_at:
                 print(f"Warning: {config['id']}: unparseable published_at '{raw_date}', using current time")
 
         entry = {
             'id': index + 1,
-            'title': extract_value(container, get_selector_config(selectors, 'title'), base_url),
-            'description': extract_value(container, get_selector_config(selectors, 'description'), base_url),
-            'image_url': extract_value(container, get_selector_config(selectors, 'image_url'), base_url),
-            'call_to_action_url': extract_value(container, get_selector_config(selectors, 'call_to_action_url'), base_url),
+            'title': field(container, 'title'),
+            'description': field(container, 'description'),
+            'image_url': field(container, 'image_url'),
+            'call_to_action_url': field(container, 'call_to_action_url'),
             'published_at': published_at or datetime.now().strftime(PUBLISHED_AT_FORMAT)
         }
 

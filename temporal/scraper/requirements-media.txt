@@ -1,4 +1,4 @@
-# Bild-Decoder nur im media-Worker (019, 032, 033, 040, 047, 035); aktuell halten, sie verarbeiten fremde Bilder
+# Bild-Decoder nur im media-Worker (032, 033, 040, 047, 035); aktuell halten, sie verarbeiten fremde Bilder
 pillow==13.0.0
 imageio==2.38.1
 numpy==2.5.4

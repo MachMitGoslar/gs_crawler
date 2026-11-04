@@ -1,0 +1,57 @@
+# WasApp: Projekt-Updates der Goslar App auf machmit.goslar.de
+id: "019_was_app"
+name: "WasApp Community"
+
+url: "https://machmit.goslar.de/projects/01-goslar-app"
+base_url: "https://machmit.goslar.de"
+
+schedule: "*/3 * * * *"
+run_on_start: true
+
+sort: "latest"
+
+selectors:
+  # Ein Eintrag je Projekt-Update in der Timeline "Projektentwicklung"
+  container: "div.project-step-timeline-item"
+
+  title:
+    selector: "h3.c-card__title"
+    attribute: "text"
+
+  description:
+    selector: "div.c-card__text"
+    attribute: "text"
+    default: ""
+
+  image_url:
+    # Die Updates haben kein eigenes Bild; das Banner der Projektseite (URL enthält einen Hash, daher nicht fest)
+    selector: "div.c-hero img"
+    attribute: "src"
+    from_page: true
+    prefix: "https://machmit.goslar.de"
+
+  call_to_action_url:
+    # Die Updates haben keinen eigenen Link
+    default: "https://machmit.goslar.de/projects/01-goslar-app"
+
+  published_at:
+    selector: "time"
+    attribute: "text"
+    date_format: "%d.%m.%Y"
+
+output:
+  single:
+    enabled: true
+    filename: "019_was_app.json"
+    title_override: "WasApp?"
+
+  all:
+    enabled: true
+    filename: "019_was_app_alle.json"
+
+selection:
+  strategy: "first"
+
+post_process:
+  # Wie bisher: Überschrift und Text des neuesten Updates
+  single_description_template: "{title} {description}"

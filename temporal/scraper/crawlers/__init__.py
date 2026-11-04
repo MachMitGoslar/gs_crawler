@@ -48,7 +48,6 @@ SCRIPT_CRAWLERS: dict[str, dict] = {
     "072_karriere": {},
     "080_bereitschaftsdienste": {},
     # media group: decode external images
-    "019_was_app": {"script": "019_was_app.py"},
     "032_webcams_goslar": {},
     "033_goslar24-7": {"env": {"DB_PATH": "/data/webcam_images.db"}},
     "035_talsperren": {"env": {"MPLCONFIGDIR": "/tmp/matplotlib"}},

@@ -79,7 +79,8 @@ def get_selector_config(selectors: Dict, field: str) -> Dict[str, Any]:
             'fallback': selector_def.get('fallback'),
             'default': selector_def.get('default'),
             'template': selector_def.get('template'),
-            'item_id_attribute': selector_def.get('item_id_attribute')
+            'item_id_attribute': selector_def.get('item_id_attribute'),
+            'from_page': selector_def.get('from_page', False)
         }
 
     return {'selector': '', 'attribute': 'text', 'prefix': '', 'fallback': None}

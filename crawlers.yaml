@@ -186,9 +186,11 @@ crawlers:
     schedule_human: "Alle 3 Minuten"
     expected_files:
       - "019_was_app/019_was_app.json"
-    implementation: custom
+      - "019_was_app/019_was_app_alle.json"
+    implementation: config
+    config_dir: simple
     runtime: temporal
-    worker: media
+    worker: generic
 
   - id: "027_erster_freitag"
     name: "Erster Freitag Events"

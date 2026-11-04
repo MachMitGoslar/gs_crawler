@@ -61,6 +61,11 @@ services:
         bind:
           create_host_path: false
       - type: bind
+        source: ./httpdocs/crawler/019_was_app
+        target: /app/output/019_was_app
+        bind:
+          create_host_path: false
+      - type: bind
         source: ./httpdocs/crawler/031_goslarer_geschichten
         target: /app/output/031_goslarer_geschichten
         bind:
@@ -285,11 +290,6 @@ services:
         source: ./crawlers.yaml
         target: /app/crawlers.yaml
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ./httpdocs/crawler/019_was_app
-        target: /app/output/019_was_app
         bind:
           create_host_path: false
       - type: bind

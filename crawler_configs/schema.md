@@ -145,6 +145,14 @@ description:
   regex: "(Ausgabe\\s*\\d+/\\d{4})"
 ```
 
+### A value from the whole page (from_page)
+```yaml
+image_url:
+  selector: "div.c-hero img"   # e.g. a banner shared by all entries
+  attribute: "src"
+  from_page: true              # search the whole page instead of the entry
+```
+
 ### With prefix/suffix
 ```yaml
 image_url:

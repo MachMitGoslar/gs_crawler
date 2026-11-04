@@ -45,12 +45,13 @@ Das GS Crawler System besteht aus 24 Docker Containern, die verschiedene Website
 - **Output:** `002_fepa_events.json`
 - **Technologie:** PHP
 
-#### 019_was_app - Community Vorschläge
-- **Container:** `gs_compiler_019_was_app`
-- **Cron:** `*/3 * * * *` + `0 14 * * *` + `@reboot` (alle 3 Minuten + 14:00)
-- **Aufgabe:** Community-Vorschläge der WasApp
-- **Quelle:** https://machmit.goslar.de/wasapp
-- **Output:** `019_was_app.json`
+#### 019_was_app - WasApp Projekt-Updates
+- **Laufzeit:** Config-Crawler `crawler_configs/simple/019_was_app.yaml`, Temporal-Worker `generic`
+- **Cron:** `*/3 * * * *` (alle 3 Minuten)
+- **Aufgabe:** Neuestes Projekt-Update der Goslar App (Timeline „Projektentwicklung“)
+- **Quelle:** https://machmit.goslar.de/projects/01-goslar-app
+- **Output:** `019_was_app.json` (neuestes Update), `019_was_app_alle.json` (alle Updates)
+- **Perspektive:** als JSON-Schnittstelle direkt aus GS_MMH_WEB ausliefern statt die eigene Seite zu scrapen
 
 #### 027_erster_freitag - Erster Freitag Events
 - **Container:** `gs_compiler_027_erster_freitag`

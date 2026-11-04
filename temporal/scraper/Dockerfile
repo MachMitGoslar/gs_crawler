@@ -19,7 +19,7 @@ COPY base_images/generic_scraper/scraper.py base_images/generic_scraper/config_l
 COPY docker_instances/ /app/scripts/
 # Gemeinsames UI-Kit der HTML-Crawler (früher im Base-Image python_basic_crawler)
 COPY base_images/python_basic_crawler/goslar-ui.css base_images/python_basic_crawler/goslar-ui.js /app/ui-kit/
-# helpers.py des alten Base-Images (019, 040 importieren es)
+# helpers.py des alten Base-Images (040 importiert es)
 COPY base_images/python_basic_crawler/helpers.py /app/lib/
 
 # media: Schrift für die Webcam-GIFs (033) und ein beschreibbarer Ordner für das SQLite-Volume (033)
