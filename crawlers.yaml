@@ -1,23 +1,23 @@
 # =============================================================================
 # GS Crawler Registry - Single Source of Truth
 # =============================================================================
-# This file defines ALL crawlers in the system. Other files are generated from it:
-#   - compose.yaml / compose.dev.yaml generated via scripts/generate-compose.py
-#   - compose.temporal.yaml generated from temporal/compose.template.yaml
-#   - Temporal workers read schedule and enabled directly (mounted read-only)
-#   - README.md tables generated via scripts/generate-readme.py
+# Every crawler has an entry here and a folder crawlers/<id>/ with its code:
+#   config.yaml   config crawler (generic scraper), worker group `generic`
+#   workflow.py   own Temporal workflow
+#   script.py     script that runs unchanged in its own process (plus its assets)
 #
-# To add a new crawler: Add an entry here, then run ./scripts/generate-all.sh
+# Read at runtime by the Temporal workers (schedule, enabled, group, options),
+# and by scripts/generate-all.sh for compose.yaml and the README tables.
 #
-# To pause a crawler without deleting it: set `enabled: false` and give a
-# `disabled_reason`. Disabled crawlers get no service in the generated compose
-# files, are skipped by the generic scraper, the crawler tests and the Temporal
-# health check, and are marked in the README. Re-enable by removing the two lines.
+# Fields: schedule (cron, UTC), expected_files (<id>/<file>, checked after each run
+# and by the hourly health check), runtime: temporal, worker: <group>;
+# script crawlers optionally assets, env ({data_root} = state volume) and
+# secrets (names only, values from .env, only given to this crawler's worker).
+# Entries without `runtime: temporal` are services with their own container in
+# services/<id>/ (currently only 068_altstadtfest).
 #
-# Migration to Temporal: set `runtime: temporal` and a `worker` group from
-# settings.temporal_workers. The crawler then gets no container in compose.yaml;
-# its group worker in compose.temporal.yaml runs it and owns its schedule
-# (`enabled: false` pauses the schedule). Without `runtime` it stays a container.
+# To pause a crawler: `enabled: false` plus `disabled_reason`. Its schedule is
+# paused, tests and the health check skip it, the README marks it.
 # =============================================================================
 
 # -----------------------------------------------------------------------------
@@ -25,14 +25,12 @@
 # -----------------------------------------------------------------------------
 settings:
   ghcr_prefix: "ghcr.io/machmitgoslar/gs_crawler"
-  output_volume: "./httpdocs/crawler:/app/output"
-  default_restart: "unless-stopped"
 
   # Temporal worker groups, cut by risk. Each group is its own hardened container
   # that only sees the output folders (and secrets) of its own crawlers.
   #   image: base  = requests/bs4/lxml
   #          media = base + image decoders (Pillow, imageio, matplotlib)
-  #   secrets: env variables passed through from .env (only to this group)
+  # A group gets exactly the secrets its crawlers list (`secrets:` per crawler), nothing else from .env.
   temporal_workers:
     generic:          # config crawlers, declarative selectors, JSON only
       image: base
@@ -42,12 +40,10 @@ settings:
       image: base
     media:            # decodes external images
       image: media
-    freiwilligen:
+    freiwilligen:     # only crawler with FREIWILLIGEN_AGENTUR_API_KEY
       image: base
-      secrets: [FREIWILLIGEN_AGENTUR_API_KEY]
-    wochenmarkt:
+    wochenmarkt:      # only crawler with the WOCHENMARKT_CLIENT_* secrets
       image: base
-      secrets: [WOCHENMARKT_CLIENT_ID, WOCHENMARKT_CLIENT_SECRET]
 
 # -----------------------------------------------------------------------------
 # Crawler Categories (for documentation grouping)
@@ -113,7 +109,6 @@ crawlers:
       - "002_gz/002_goslarsche.json"
       - "002_gz/002_goslarsche-alle.json"
     implementation: config
-    config_dir: simple
     runtime: temporal
     worker: generic
 
@@ -174,7 +169,6 @@ crawlers:
       - "019_was_app/019_was_app.json"
       - "019_was_app/019_was_app_alle.json"
     implementation: config
-    config_dir: simple
     runtime: temporal
     worker: generic
 
@@ -202,7 +196,6 @@ crawlers:
     expected_files:
       - "041_immenrode/041_immenrode.json"
     implementation: config
-    config_dir: simple
     runtime: temporal
     worker: generic
   
@@ -217,7 +210,6 @@ crawlers:
       - "086_liebenburg/086_liebenburg.json"
       - "086_liebenburg/086_liebenburg_alle.json"
     implementation: config
-    config_dir: simple
     runtime: temporal
     worker: generic
 
@@ -232,7 +224,6 @@ crawlers:
       - "087_langelsheim/087_langelsheim.json"
       - "087_langelsheim/087_langelsheim_alle.json"
     implementation: config
-    config_dir: simple
     runtime: temporal
     worker: generic
 
@@ -247,7 +238,6 @@ crawlers:
       - "088_braunlage/088_braunlage.json"
       - "088_braunlage/088_braunlage_alle.json"
     implementation: config
-    config_dir: simple
     runtime: temporal
     worker: generic
 
@@ -262,7 +252,6 @@ crawlers:
       - "089_seesen/089_seesen.json"
       - "089_seesen/089_seesen_alle.json"
     implementation: config
-    config_dir: simple
     runtime: temporal
     worker: generic
 
@@ -277,7 +266,6 @@ crawlers:
       - "090_bad_harzburg/090_bad_harzburg.json"
       - "090_bad_harzburg/090_bad_harzburg_alle.json"
     implementation: config
-    config_dir: simple
     runtime: temporal
     worker: generic
 
@@ -292,7 +280,6 @@ crawlers:
       - "057_cvd/057_cvd.json"
       - "057_cvd/057_cvd_alle.json"
     implementation: config
-    config_dir: simple
     runtime: temporal
     worker: generic
 
@@ -307,7 +294,6 @@ crawlers:
       - "059_bbs/059_bbs.json"
       - "059_bbs/059_bbs_alle.json"
     implementation: config
-    config_dir: simple
     runtime: temporal
     worker: generic
 
@@ -322,7 +308,6 @@ crawlers:
       - "092_lewerdaele/092_lewerdaele.json"
       - "092_lewerdaele/092_lewerdaele_alle.json"
     implementation: config
-    config_dir: simple
     runtime: temporal
     worker: generic
 
@@ -337,7 +322,6 @@ crawlers:
       - "106_ratsgymnasium/106_ratsgymnasium.json"
       - "106_ratsgymnasium/106_ratsgymnasium_alle.json"
     implementation: config
-    config_dir: simple
     runtime: temporal
     worker: generic
 
@@ -352,7 +336,6 @@ crawlers:
       - "044_wiedelah/044-wiedelah.json"
       - "044_wiedelah/044-wiedelah_alle.json"
     implementation: config
-    config_dir: simple
     runtime: temporal
     worker: generic
 
@@ -368,7 +351,6 @@ crawlers:
     enabled: false
     disabled_reason: "jerstedt.de liefert nur das selbstsignierte Standardzertifikat des Hosters (CN=webslave.ispgateway.de); TLS-Pruefung schlaegt fehl. Reaktivieren, sobald die Seite ein gueltiges Zertifikat hat."
     implementation: config
-    config_dir: simple
     runtime: temporal
     worker: generic
 
@@ -384,7 +366,6 @@ crawlers:
       - "031_goslarer_geschichten/031-goslarer_geschichten_card.json"
       - "031_goslarer_geschichten/031-goslarer_geschichten_index.json"
     implementation: config
-    config_dir: simple
     runtime: temporal
     worker: generic
 
@@ -402,11 +383,10 @@ crawlers:
       - "042_freiwilligen/042-freiwilligenagentur-alle.json"
       - "042_freiwilligen/042_freiwilligenagentur_index.html"
       - "042_freiwilligen/042_freiwilligenagentur_detail.html"
-    env_file:
-      - .env
     implementation: custom
     runtime: temporal
     worker: freiwilligen
+    secrets: [FREIWILLIGEN_AGENTUR_API_KEY]
 
   # === ENVIRONMENTAL MONITORING ===
   - id: "035_talsperren"
@@ -424,6 +404,8 @@ crawlers:
     implementation: custom
     runtime: temporal
     worker: media
+    env:
+      MPLCONFIGDIR: /tmp/matplotlib   # needs matplotlib in worker/requirements-media.txt before re-enabling
 
   - id: "045_naturgefahren"
     name: "Naturgefahren Monitor"
@@ -437,6 +419,7 @@ crawlers:
     implementation: custom
     runtime: temporal
     worker: data
+    assets: [mowas.svg]           # static file next to script.py, copied into the output folder
 
   - id: "046_bio_stadt_goslar"
     name: "Biostadt Goslar"
@@ -484,7 +467,6 @@ crawlers:
       - "050_tschuessschule_studium/050-tschuessschule-studium.json"
       - "050_tschuessschule_studium/050-tschuessschule-studium-alle.json"
     implementation: config
-    config_dir: tschuessschule
     runtime: temporal
     worker: generic
 
@@ -499,7 +481,6 @@ crawlers:
       - "051_vhs/051_vhs.json"
       - "051_vhs/051_vhs-alle.json"
     implementation: config
-    config_dir: simple
     runtime: temporal
     worker: generic
 
@@ -514,7 +495,6 @@ crawlers:
       - "052_vhs_kinderuni/052_vhs_kinderuni.json"
       - "052_vhs_kinderuni/052_vhs_kinderuni_alle.json"
     implementation: config
-    config_dir: simple
     runtime: temporal
     worker: generic
 
@@ -529,7 +509,6 @@ crawlers:
       - "053_tschuessschule_praktikum/053-tschuessschule-praktikum.json"
       - "053_tschuessschule_praktikum/053-tschuessschule-praktikum-alle.json"
     implementation: config
-    config_dir: tschuessschule
     runtime: temporal
     worker: generic
 
@@ -544,7 +523,6 @@ crawlers:
       - "054_tschuessschule_ausbildung/054-tschuessschule-ausbildung.json"
       - "054_tschuessschule_ausbildung/054-tschuessschule-ausbildung-alle.json"
     implementation: config
-    config_dir: tschuessschule
     runtime: temporal
     worker: generic
 
@@ -580,6 +558,8 @@ crawlers:
     implementation: custom
     runtime: temporal
     worker: media
+    env:
+      DB_PATH: "{data_root}/webcam_images.db"   # SQLite in the volume gs_033_data
 
   - id: "056_serviceportal"
     name: "Serviceportal Goslar"
@@ -648,11 +628,10 @@ crawlers:
     expected_files:
       - "070_wochenmarkt/070_wochenmarkt_card.json"
       - "070_wochenmarkt/070_wochenmarkt_alle.json"
-    env_file:
-      - .env
     implementation: custom
     runtime: temporal
     worker: wochenmarkt
+    secrets: [WOCHENMARKT_CLIENT_ID, WOCHENMARKT_CLIENT_SECRET]
     notes: "Fetches next market event and vendor attendances via OAuth client credentials. Requires WOCHENMARKT_CLIENT_ID and WOCHENMARKT_CLIENT_SECRET in .env"
 
 

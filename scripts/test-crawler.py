@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Test crawlers locally without Docker.
+Run crawlers locally without Docker, through the same activities as the Temporal workers.
 
 Usage:
     python scripts/test-crawler.py                    # List all crawlers
@@ -38,7 +38,6 @@ SCRIPT_DIR = Path(__file__).parent
 PROJECT_ROOT = SCRIPT_DIR.parent
 REGISTRY_FILE = PROJECT_ROOT / "crawlers.yaml"
 TEST_OUTPUT_DIR = PROJECT_ROOT / "test_output"
-GENERIC_SCRAPER_DIR = PROJECT_ROOT / "base_images" / "generic_scraper"
 
 
 def load_registry():
@@ -47,119 +46,67 @@ def load_registry():
         return yaml.safe_load(f)
 
 
-def get_venv_python():
-    """Get or create virtual environment for generic scraper."""
-    venv_path = GENERIC_SCRAPER_DIR / ".venv"
-    python_path = venv_path / "bin" / "python"
+WORKER_DIR = PROJECT_ROOT / "worker"
+WORKER_VENV = WORKER_DIR / ".venv-test"
 
-    if not venv_path.exists():
-        print(f"{Colors.YELLOW}Creating virtual environment...{Colors.RESET}")
-        subprocess.run([sys.executable, "-m", "venv", str(venv_path)], check=True)
-        subprocess.run([
-            str(venv_path / "bin" / "pip"), "install", "-r",
-            str(GENERIC_SCRAPER_DIR / "requirements.txt")
-        ], check=True)
-
-    return str(python_path)
-
-
-def test_config_crawler(crawler, venv_python):
-    """Test a config-driven crawler."""
-    config_dir = crawler.get('config_dir', 'simple')
-    config_path = PROJECT_ROOT / "crawler_configs" / config_dir / f"{crawler['id']}.yaml"
-
-    if not config_path.exists():
-        return False, f"Config file not found: {config_path}"
-
-    env = os.environ.copy()
-    env['OUTPUT_DIR'] = str(TEST_OUTPUT_DIR)
-
-    try:
-        result = subprocess.run(
-            [venv_python, "scraper.py", str(config_path)],
-            cwd=str(GENERIC_SCRAPER_DIR),
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=120
-        )
-
-        if result.returncode != 0:
-            return False, result.stderr or result.stdout
-
-        # Check if expected files were created
-        expected_files = crawler.get('expected_files', [])
-        missing = []
-        for f in expected_files:
-            if not (TEST_OUTPUT_DIR / f).exists():
-                missing.append(f)
-
-        if missing:
-            return False, f"Missing output files: {', '.join(missing)}"
-
-        return True, result.stdout
-
-    except subprocess.TimeoutExpired:
-        return False, "Timeout after 120 seconds"
-    except Exception as e:
-        return False, str(e)
-
-
-TEMPORAL_SCRAPER_DIR = PROJECT_ROOT / "temporal" / "scraper"
-TEMPORAL_VENV = TEMPORAL_SCRAPER_DIR / ".venv-test"
-
-# Runs one crawler exactly like a Temporal worker does: the run_script activity with the same
-# environment, timeout, secret handling and output check, only outside of Temporal.
-RUN_ACTIVITY = """
+# Runs one crawler through the worker's activities, outside of Temporal: same code, environment,
+# secret handling and output checks as in production.
+RUN_ACTIVITIES = """
 import sys
 from temporalio.testing import ActivityEnvironment
-from crawlers import scheduled_run
 from runtime.registry import load_registry
+from workflows import kind, scheduled_run
+from workflows.generic import save_output, scrape_config, scrape_page
 crawler = next(c for c in load_registry() if c.id == sys.argv[1])
-ActivityEnvironment().run(scheduled_run(crawler)["entry"]["activities"][0], *scheduled_run(crawler)["args"])
+run, env = scheduled_run(crawler), ActivityEnvironment()
+if kind(crawler) == "config":
+    config = env.run(scrape_config, run["args"][0].config_path)
+    result = env.run(scrape_page, config)
+    print(env.run(save_output, result.entries, result.single_entry, config), "Einträge")
+else:
+    env.run(run["entry"]["activities"][0], *run["args"])
 """
 
 
-def get_temporal_python():
-    """venv with the worker requirements (base and media), shared by all custom crawler tests."""
-    python_path = TEMPORAL_VENV / "bin" / "python"
+def get_worker_python():
+    """venv with the worker requirements (base and media), shared by all crawler tests."""
+    python_path = WORKER_VENV / "bin" / "python"
     if not python_path.exists():
-        print(f"{Colors.YELLOW}Creating venv for the Temporal worker code...{Colors.RESET}")
-        subprocess.run([sys.executable, "-m", "venv", str(TEMPORAL_VENV)], check=True)
+        print(f"{Colors.YELLOW}Creating venv for the worker code...{Colors.RESET}")
+        subprocess.run([sys.executable, "-m", "venv", str(WORKER_VENV)], check=True)
         for requirements in ("requirements.txt", "requirements-media.txt"):
             subprocess.run([str(python_path), "-m", "pip", "install", "-q", "-r",
-                            str(TEMPORAL_SCRAPER_DIR / requirements)], check=True)
+                            str(WORKER_DIR / requirements)], check=True)
     return python_path
 
 
-def test_custom_crawler(crawler):
-    """Test a custom crawler by running its script through the worker's run_script activity."""
+def test_crawler(crawler):
+    """Run a crawler once through the worker's activities and check its output."""
     crawler_id = crawler['id']
     if crawler.get('runtime') != 'temporal':
         return None, "Dienst ausserhalb von Temporal, kein Crawler-Lauf (skip)"
+    folder = PROJECT_ROOT / "crawlers" / crawler_id
+    if (folder / "workflow.py").exists():
+        return None, "eigener Temporal-Workflow, getestet vom Smoke-Test (skip)"
 
     TEST_OUTPUT_DIR.mkdir(exist_ok=True)
     (TEST_OUTPUT_DIR / crawler_id).mkdir(exist_ok=True)
+    (TEST_OUTPUT_DIR / "_data").mkdir(exist_ok=True)
     env = os.environ.copy()
     env.update({
         "REGISTRY_FILE": str(REGISTRY_FILE),
-        "SCRIPTS_ROOT": str(PROJECT_ROOT / "docker_instances"),
+        "CRAWLERS_ROOT": str(PROJECT_ROOT / "crawlers"),
         "OUTPUT_ROOT": str(TEST_OUTPUT_DIR),
+        "OUTPUT_DIR": str(TEST_OUTPUT_DIR),          # generic engine: writes OUTPUT_DIR/<id>/
         "DATA_ROOT": str(TEST_OUTPUT_DIR / "_data"),
-        "UI_KIT_DIR": str(PROJECT_ROOT / "base_images" / "python_basic_crawler"),
-        "SCRIPT_PYTHONPATH": str(PROJECT_ROOT / "base_images" / "python_basic_crawler"),
-        "PYTHONPATH": str(GENERIC_SCRAPER_DIR),
+        "UI_KIT_DIR": str(WORKER_DIR / "ui-kit"),
+        "SCRIPT_PYTHONPATH": str(WORKER_DIR / "lib"),
     })
-    (TEST_OUTPUT_DIR / "_data").mkdir(exist_ok=True)
-
+    started = datetime.now().timestamp()
     try:
         result = subprocess.run(
-            [str(get_temporal_python()), "-c", RUN_ACTIVITY, crawler_id],
-            cwd=str(TEMPORAL_SCRAPER_DIR),
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=600,
+            [str(get_worker_python()), "-c", RUN_ACTIVITIES, crawler_id],
+            cwd=str(WORKER_DIR), env=env, capture_output=True, text=True, timeout=600,
         )
     except subprocess.TimeoutExpired:
         return False, "Timeout after 600 seconds"
@@ -168,6 +115,10 @@ def test_custom_crawler(crawler):
         # The last line holds the ApplicationError of the activity (secrets already redacted)
         lines = (result.stderr or result.stdout).strip().splitlines()
         return False, lines[-1] if lines else f"exit code {result.returncode}"
+    stale = [f for f in crawler.get('expected_files', [])
+             if not (TEST_OUTPUT_DIR / f).exists() or (TEST_OUTPUT_DIR / f).stat().st_mtime < started]
+    if stale:
+        return False, f"Nicht geschrieben: {', '.join(stale)}"
     return True, "Success"
 
 
@@ -203,8 +154,6 @@ def run_tests(crawlers, registry, test_config=True, test_custom=True):
     """Run tests for the specified crawlers."""
     TEST_OUTPUT_DIR.mkdir(exist_ok=True)
 
-    venv_python = get_venv_python() if test_config else None
-
     results = {
         'passed': [],
         'failed': [],
@@ -225,10 +174,8 @@ def run_tests(crawlers, registry, test_config=True, test_custom=True):
             print(f"  {Colors.YELLOW}SKIPPED{Colors.RESET}: disabled ({reason})\n")
             continue
 
-        if impl == 'config' and test_config:
-            success, message = test_config_crawler(crawler, venv_python)
-        elif impl == 'custom' and test_custom:
-            success, message = test_custom_crawler(crawler)
+        if (impl == 'config' and test_config) or (impl == 'custom' and test_custom):
+            success, message = test_crawler(crawler)
         else:
             results['skipped'].append((crawler_id, "Filtered out"))
             print(f"  {Colors.YELLOW}SKIPPED{Colors.RESET}: Filtered out\n")

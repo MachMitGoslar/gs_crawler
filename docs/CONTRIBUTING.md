@@ -1,0 +1,77 @@
+# Contributing to GS Crawler
+
+## Struktur
+
+```
+crawlers.yaml              Registry: alle Crawler mit Takt, Worker-Gruppe, Ausgaben, Optionen
+crawlers/<id>/             ein Ordner pro Crawler, die Art ergibt sich aus den Dateien:
+    config.yaml            Config-Crawler (Generic Scraper), Format: docs/crawler-config.md
+    workflow.py            eigener Temporal-Workflow (exportiert WORKFLOW und ACTIVITIES)
+    script.py              Skript, läuft unverändert in einem eigenen Prozess (+ Assets daneben)
+worker/                    Temporal-Worker: main.py, runtime/ (Registry, Schedules, Health Check),
+                           workflows/ (generic, script), engine/ (Generic Scraper), ui-kit/, lib/, Dockerfile
+services/<id>/             Dienste außerhalb von Temporal mit eigenem Container (068_altstadtfest)
+infra/                     Vorlage für compose.yaml, Temporal-Konfiguration, Dev-Webserver
+scripts/                   Generieren, Testen, lokale Entwicklung
+docs/                      HARDENING, MIGRATION, Crawler-Übersicht, Config-Format
+compose.yaml               generiert: Temporal, UI, Worker pro Gruppe, Dienste
+httpdocs/crawler/<id>/     Ausgaben (nicht im Git)
+```
+
+## Lokale Entwicklung
+
+Voraussetzungen: Docker mit Compose v2, Python 3.13.
+
+```bash
+cp .env.example .env       # CRAWLER_UID/GID (id -u / id -g), Postgres-Passwort, Secrets eintragen
+./scripts/dev.sh setup     # Ausgabeordner anlegen
+./scripts/dev.sh up        # Stack bauen und starten, Temporal-UI: http://localhost:8080
+./scripts/dev.sh logs crawler_worker_html
+```
+
+| Befehl | |
+|---|---|
+| `./scripts/dev.sh up` / `down` / `ps` / `logs [svc]` / `restart [svc]` | Stack steuern |
+| `python3 scripts/test-crawler.py <id>` | Einen Crawler ohne Docker ausführen, über dieselben Activities wie der Worker |
+| `python3 scripts/test-crawler.py --config` / `--custom` / `--all` | Mehrere Crawler testen |
+| `./scripts/temporal-smoke-test.sh` | Frischer Stack, erster Lauf jedes Crawlers (wie die CI) |
+| `./scripts/generate-all.sh` | `compose.yaml` und README-Tabellen aus `crawlers.yaml` erzeugen |
+
+Testausgaben landen in `test_output/<id>/`.
+
+## Einen Crawler hinzufügen
+
+### Config-Crawler (für Listen gleich aufgebauter Elemente)
+
+```bash
+./scripts/add-crawler.sh     # legt crawlers/<id>/config.yaml an und gibt den Registry-Eintrag aus
+```
+
+Format und Optionen (Selektoren, `sort`, `from_page`, `:scope`, `retry`): [crawler-config.md](crawler-config.md).
+
+### Skript-Crawler (für alles andere)
+
+1. `crawlers/<id>/script.py` anlegen, dazu Vorlagen und Bilder, die es braucht.
+2. Ausgaben nach `os.environ["OUTPUT_DIR"]` schreiben (öffentlich unter `/crawler/<id>/`). Verfügbar sind
+   `requests`, `bs4`, `lxml`; im Worker `media` zusätzlich Pillow, imageio, numpy.
+3. Eintrag in `crawlers.yaml`: `schedule`, `expected_files` (`<id>/<datei>`), `runtime: temporal` und eine
+   `worker`-Gruppe passend zum Risiko (siehe [HARDENING.md](HARDENING.md#temporal)). Optional `assets`,
+   `env` und `secrets` (nur Namen; die Werte stehen in `.env`).
+4. `./scripts/generate-all.sh`, dann `python3 scripts/test-crawler.py <id>`.
+
+Ein eigener Temporal-Workflow (`workflow.py` + `__init__.py` mit `WORKFLOW` und `ACTIVITIES`) lohnt sich, wenn
+einzelne Schritte getrennt wiederholt werden sollen; Beispiele: `crawlers/001_senioren`, `crawlers/014_kunst_in_ar`.
+
+## Fehlersuche
+
+- **Ein Lauf ist rot:** in der Temporal-UI öffnen; die Fehlermeldung nennt Crawler und Grund
+  (z. B. `NoEntries`, `OutputMissing`, `HttpClientError`).
+- **Änderung wirkt nicht:** Skripte und Worker-Code stecken im Image, Takt und Optionen liest der Worker beim
+  Start: `docker compose up -d --build crawler_worker_<gruppe>`. Config-YAMLs wirken ohne Neustart.
+- **`compose up` bricht ab:** meist fehlt ein Wert in `.env` (die Meldung nennt ihn) oder ein Ausgabeordner
+  (`./scripts/init-output-dirs.sh`).
+
+## Pull Requests
+
+- Branch von `main`, Commits im Stil `feat:`, `fix:`, `chore:`.
+- Die CI testet geänderte Crawler einzeln und bei Änderungen an Worker, Registry oder Infrastruktur den ganzen Stack.

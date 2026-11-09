@@ -21,7 +21,7 @@ jobs:
         WOCHENMARKT_CLIENT_ID: ${{ secrets.WOCHENMARKT_CLIENT_ID }}
         WOCHENMARKT_CLIENT_SECRET: ${{ secrets.WOCHENMARKT_CLIENT_SECRET }}
       run: |
-        # compose.temporal.yaml needs the container user, a Postgres login and the crawler secrets
+        # compose.yaml needs the container user, a Postgres login and the crawler secrets
         {
           echo "CRAWLER_UID=$(id -u)"
           echo "CRAWLER_GID=$(id -g)"

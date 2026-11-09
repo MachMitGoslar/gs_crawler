@@ -33,8 +33,7 @@ id -u && id -g                          # UID/GID des Hosting-Users
 Danach wie gewohnt:
 
 ```bash
-docker compose -f compose.temporal.yaml pull && docker compose -f compose.temporal.yaml up -d --remove-orphans
-docker compose pull && docker compose up -d --remove-orphans     # nur noch 068_altstadtfest
+docker compose pull && docker compose up -d --remove-orphans
 ```
 
 Hinweise:
@@ -185,7 +184,7 @@ als Kopie unter `/crawler/060_defi_kataster/`), `070_wochenmarkt` unter `/crawle
 
 | Worker | Crawler | Warum getrennt |
 |---|---|---|
-| `generic` | alle Config-Crawler (`crawler_configs/`) | Keine eigene Logik, nur deklarative Selektoren, nur JSON |
+| `generic` | alle Config-Crawler (`crawlers/<id>/config.yaml`) | Keine eigene Logik, nur deklarative Selektoren, nur JSON |
 | `data` | 001, 014, 027, 045, 073 | Eigener Code, aber nur JSON/XML-Ausgabe |
 | `html` | 004, 046, 056, 060, 072, 080 | Schreiben HTML/JS ins Docroot: kompromittiert wäre das Stored XSS auf der Domain |
 | `media` | 032, 033, 040, 047 (035 pausiert) | Dekodieren fremde Bilder (Pillow, imageio); eigenes Image, nur hier liegen die Decoder |
@@ -195,7 +194,7 @@ als Kopie unter `/crawler/060_defi_kataster/`), `070_wochenmarkt` unter `/crawle
 
 Jeder Worker läuft mit derselben Härtung wie bisher die Crawler-Container und sieht nur die Ordner seiner
 Crawler. Die Gruppen stehen in `crawlers.yaml` (`settings.temporal_workers`, pro Crawler `worker:`),
-`scripts/generate-compose.py` erzeugt daraus `compose.temporal.yaml`.
+`scripts/generate-compose.py` erzeugt daraus `compose.yaml`.
 
 ### Netze
 

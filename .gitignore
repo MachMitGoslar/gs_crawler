@@ -15,22 +15,22 @@ httpdocs/*
 # Virtual environments (project-wide and per-container)
 .venv
 .venv/
-.venv-test/
-docker_instances/*/.venv
+crawlers/*/.venv
+worker/.venv*/
+worker/env/
 
 
 # Python version files
-docker_instances/*/.python-version
 
 # Python bytecode
 __pycache__/
-docker_instances/*/__pycache__
+crawlers/*/__pycache__
 *.pyc
 
 # --- Container Output ---
 # Local output directories in container folders
-docker_instances/*/output
-temporal/scraper/output/
+crawlers/*/output
+worker/output/
 
 # --- Development & Testing ---
 # Test output from local scraper testing

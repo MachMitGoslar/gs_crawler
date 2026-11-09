@@ -1,14 +1,14 @@
-name: Container Instances - Build Test (Optimized)
+name: Tests (Crawlers, Stack, Services)
 
 on:
   pull_request:
     branches: [ main, develop ]
     paths:
-      - 'docker_instances/**'
-      - 'base_images/**'
-      - 'temporal/**'
-      - 'scripts/temporal-smoke-test.sh'
-      - 'crawler_configs/**'
+      - 'worker/**'
+      - 'crawlers/**'
+      - 'services/**'
+      - 'infra/**'
+      - 'scripts/**'
       - 'crawlers.yaml'
       - '.github/workflows/container-instances-test-optimized.yml'
   workflow_dispatch:
@@ -17,60 +17,13 @@ permissions:
   contents: read
   packages: read
 
-env:
-  REGISTRY: ghcr.io
-  IMAGE_PREFIX: ghcr.io/machmitgoslar/gs_crawler
-
 jobs:
-  # Load container list from crawlers.yaml registry
-  load-registry:
-    runs-on: ubuntu-latest
-    outputs:
-      containers: ${{ steps.registry.outputs.containers }}
-      disabled-containers: ${{ steps.registry.outputs.disabled-containers }}
-      config-dirs: ${{ steps.registry.outputs.config-dirs }}
-      base-images: ${{ steps.registry.outputs.base-images }}
-
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@v4
-
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.12'
-
-    - name: Install PyYAML
-      run: pip install pyyaml
-
-    - name: Load registry data
-      id: registry
-      run: |
-        containers=$(python scripts/generate-workflow-matrix.py --containers)
-        disabled_containers=$(python scripts/generate-workflow-matrix.py --disabled)
-        config_dirs=$(python scripts/generate-workflow-matrix.py --config-dirs)
-        base_images=$(python scripts/generate-workflow-matrix.py --base-images)
-
-        echo "containers=$containers" >> $GITHUB_OUTPUT
-        echo "disabled-containers=$disabled_containers" >> $GITHUB_OUTPUT
-        echo "config-dirs=$config_dirs" >> $GITHUB_OUTPUT
-        echo "base-images=$base_images" >> $GITHUB_OUTPUT
-
-        echo "Loaded from crawlers.yaml registry:"
-        echo "  Containers: $containers"
-        echo "  Disabled (enabled: false): $disabled_containers"
-        echo "  Config dirs: $config_dirs"
-        echo "  Base images: $base_images"
-
   detect-changes:
     runs-on: ubuntu-latest
     outputs:
-      changed-containers: ${{ steps.changes.outputs.changed-containers }}
-      base-images-changed: ${{ steps.changes.outputs.base-images-changed }}
-      generic-scraper-changed: ${{ steps.changes.outputs.generic-scraper-changed }}
-      configs-changed: ${{ steps.changes.outputs.configs-changed }}
-      registry-changed: ${{ steps.changes.outputs.registry-changed }}
-      temporal-changed: ${{ steps.changes.outputs.temporal-changed }}
+      crawlers: ${{ steps.changes.outputs.crawlers }}
+      services: ${{ steps.changes.outputs.services }}
+      stack-changed: ${{ steps.changes.outputs.stack-changed }}
 
     steps:
     - name: Checkout repository
@@ -81,87 +34,35 @@ jobs:
     - name: Detect changed files
       id: changes
       run: |
-        echo "Detecting changed files..."
-
         if [ "${{ github.event_name }}" == "pull_request" ]; then
           changed_files=$(git diff --name-only ${{ github.event.pull_request.base.sha }} ${{ github.sha }})
         else
           changed_files=$(git diff --name-only HEAD~1 HEAD)
         fi
-
-        changed_containers=()
-        base_images_changed="false"
-        generic_scraper_changed="false"
-        configs_changed="false"
-        registry_changed="false"
-        temporal_changed="false"
-
-        echo "Changed files:"
         echo "$changed_files"
 
-        # Check for registry changes
-        if echo "$changed_files" | grep -q "^crawlers.yaml$"; then
-          registry_changed="true"
+        # Crawlers whose folder changed (and still exists)
+        crawlers=$(echo "$changed_files" | sed -n 's|^crawlers/\([^/]*\)/.*|\1|p' | sort -u \
+          | while read -r id; do [ -d "crawlers/$id" ] && echo "$id"; done | jq -R . | jq -sc .)
+        # Services with their own container
+        services=$(echo "$changed_files" | sed -n 's|^services/\([^/]*\)/.*|\1|p' | sort -u \
+          | while read -r id; do [ -f "services/$id/Dockerfile" ] && echo "$id"; done | jq -R . | jq -sc .)
+        # Everything the whole stack depends on: worker, infrastructure, registry, scripts
+        stack_changed=false
+        if echo "$changed_files" | grep -qE "^worker/|^infra/|^crawlers.yaml$|^scripts/"; then
+          stack_changed=true
         fi
 
-        # Base image of the remaining container(s)
-        if echo "$changed_files" | grep -q "^base_images/flask"; then
-          base_images_changed="true"
-        fi
+        echo "crawlers=$crawlers" >> $GITHUB_OUTPUT
+        echo "services=$services" >> $GITHUB_OUTPUT
+        echo "stack-changed=$stack_changed" >> $GITHUB_OUTPUT
 
-        # Check for generic scraper changes
-        if echo "$changed_files" | grep -q "^base_images/generic_scraper"; then
-          generic_scraper_changed="true"
-        fi
-
-        # Check for config changes
-        if echo "$changed_files" | grep -q "^crawler_configs/"; then
-          configs_changed="true"
-        fi
-
-        # Everything that ends up in the Temporal workers: worker code, crawler scripts, generic engine,
-        # UI kit and helpers, configs and the registry
-        if echo "$changed_files" | grep -qE "^temporal/|^docker_instances/|^base_images/(generic_scraper|python_basic_crawler)/|^crawler_configs/|^crawlers.yaml$|^scripts/temporal-smoke-test.sh$"; then
-          temporal_changed="true"
-        fi
-
-        # Collect changed containers (only if they still exist - skip deleted)
-        for file in $changed_files; do
-          if [[ $file == docker_instances/*/Dockerfile ]] || [[ $file == docker_instances/*/*.py ]] || [[ $file == docker_instances/*/crontab ]] || [[ $file == docker_instances/*/*.html ]] || [[ $file == docker_instances/*/*.css ]] || [[ $file == docker_instances/*/*.json ]] || [[ $file == docker_instances/*/*.js ]] || [[ $file == docker_instances/*/*.svg ]]; then
-            container=$(echo $file | cut -d'/' -f2)
-            # Only crawlers that still are their own container (have a Dockerfile)
-            if [[ -f "docker_instances/$container/Dockerfile" ]] && [[ ! " ${changed_containers[@]} " =~ " ${container} " ]]; then
-              changed_containers+=("$container")
-            fi
-          fi
-        done
-
-        if [ ${#changed_containers[@]} -eq 0 ]; then
-          echo "changed-containers=[]" >> $GITHUB_OUTPUT
-        else
-          printf -v joined '"%s",' "${changed_containers[@]}"
-          echo "changed-containers=[${joined%,}]" >> $GITHUB_OUTPUT
-        fi
-
-        echo "base-images-changed=$base_images_changed" >> $GITHUB_OUTPUT
-        echo "generic-scraper-changed=$generic_scraper_changed" >> $GITHUB_OUTPUT
-        echo "configs-changed=$configs_changed" >> $GITHUB_OUTPUT
-        echo "registry-changed=$registry_changed" >> $GITHUB_OUTPUT
-        echo "temporal-changed=$temporal_changed" >> $GITHUB_OUTPUT
-
-        echo "Summary:"
-        echo "  Changed containers: ${changed_containers[*]}"
-        echo "  Base images changed: $base_images_changed"
-        echo "  Generic scraper changed: $generic_scraper_changed"
-        echo "  Configs changed: $configs_changed"
-        echo "  Registry changed: $registry_changed"
-        echo "  Temporal workers affected: $temporal_changed"
-
-  # Test config-driven crawlers using the registry-aware test script
-  test-config-crawlers:
+  # Run each changed crawler once through the worker's activities (scripts/test-crawler.py)
+  test-changed-crawlers:
     runs-on: ubuntu-latest
-    needs: [load-registry, detect-changes]
-    if: needs.detect-changes.outputs.generic-scraper-changed == 'true' || needs.detect-changes.outputs.configs-changed == 'true'
+    environment: Freiwilligenagentur
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.crawlers != '[]'
 
     steps:
     - name: Checkout repository
@@ -171,24 +72,26 @@ jobs:
       uses: actions/setup-python@v5
       with:
         python-version: '3.13'
-        cache: 'pip'
 
-    - name: Install dependencies
+    - name: Test crawlers
+      env:
+        FREIWILLIGEN_AGENTUR_API_KEY: ${{ secrets.FREIWILLIGEN_AGENTUR_API_KEY }}
+        WOCHENMARKT_CLIENT_ID: ${{ secrets.WOCHENMARKT_CLIENT_ID }}
+        WOCHENMARKT_CLIENT_SECRET: ${{ secrets.WOCHENMARKT_CLIENT_SECRET }}
       run: |
         pip install pyyaml
-        pip install -r base_images/generic_scraper/requirements.txt
+        status=0
+        for id in $(echo '${{ needs.detect-changes.outputs.crawlers }}' | jq -r '.[]'); do
+          python scripts/test-crawler.py "$id" || status=1
+        done
+        exit $status
 
-    - name: Test config-driven crawlers
-      run: |
-        echo "Testing config-driven crawlers from registry..."
-        python scripts/test-crawler.py --config
-
-  # Start the Temporal stack like production and check the first run of every active crawler
-  test-temporal:
+  # Start the stack like production and check the first run of every active crawler
+  test-stack:
     runs-on: ubuntu-latest
     environment: Freiwilligenagentur
     needs: [detect-changes]
-    if: needs.detect-changes.outputs.temporal-changed == 'true'
+    if: needs.detect-changes.outputs.stack-changed == 'true'
 
     steps:
     - name: Checkout repository
@@ -213,192 +116,51 @@ jobs:
     - name: Smoke test
       run: ./scripts/temporal-smoke-test.sh
 
-  # Build base images dynamically from registry
-  build-base-images:
+  # Build changed services and start them with the production hardening
+  test-services:
     runs-on: ubuntu-latest
-    needs: [load-registry, detect-changes]
-    if: needs.detect-changes.outputs.base-images-changed == 'true' || needs.detect-changes.outputs.generic-scraper-changed == 'true'
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.services != '[]'
     strategy:
       matrix:
-        image: ${{ fromJson(needs.load-registry.outputs.base-images) }}
+        service: ${{ fromJson(needs.detect-changes.outputs.services) }}
 
     steps:
     - name: Checkout repository
       uses: actions/checkout@v4
 
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v3
-
-    - name: Log in to Container Registry
-      uses: docker/login-action@v3
-      with:
-        registry: ${{ env.REGISTRY }}
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
-
-    - name: Build base image ${{ matrix.image }} (AMD64 only for testing)
-      uses: docker/build-push-action@v5
-      with:
-        context: ./base_images/${{ matrix.image }}
-        platforms: linux/amd64
-        push: false
-        load: true
-        tags: gs_crawler/${{ matrix.image }}:test
-        cache-from: type=gha
-        cache-to: type=gha,mode=max
-
-  # Test changed containers (single platform)
-  test-containers:
-    runs-on: ubuntu-latest
-    environment: Freiwilligenagentur
-    needs: [load-registry, detect-changes, build-base-images]
-    if: always() && needs.detect-changes.outputs.changed-containers != '[]'
-    strategy:
-      matrix:
-        container: ${{ fromJson(needs.detect-changes.outputs.changed-containers) }}
-
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@v4
-
-    - name: Log in to Container Registry
-      uses: docker/login-action@v3
-      with:
-        registry: ${{ env.REGISTRY }}
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
-
-    - name: Build required base images locally
+    - name: Build and start ${{ matrix.service }}
       run: |
-        # Extract base image from Dockerfile and build it locally
-        dockerfile="docker_instances/${{ matrix.container }}/Dockerfile"
-        if [ -f "$dockerfile" ]; then
-          base_image=$(grep "^FROM" "$dockerfile" | head -1 | awk '{print $2}')
-          echo "Container uses base image: $base_image"
-
-          # Extract the base image name (e.g., flask_monitor from ghcr.io/.../gs_crawler_flask_monitor:latest)
-          if [[ "$base_image" == ghcr.io/machmitgoslar/gs_crawler_* ]]; then
-            # Extract name: gs_crawler_flask_monitor -> flask_monitor
-            base_name=$(echo "$base_image" | sed 's|ghcr.io/machmitgoslar/gs_crawler_||' | cut -d':' -f1)
-            echo "Building base image locally: $base_name"
-
-            if [ -d "base_images/$base_name" ]; then
-              # Build and tag with the exact name the Dockerfile expects
-              docker build -t "$base_image" "./base_images/$base_name"
-              echo "Built $base_image from base_images/$base_name"
-            else
-              echo "Warning: base_images/$base_name not found, will try to pull"
-            fi
-          fi
-        fi
-
-    - name: Build and test ${{ matrix.container }}
-      run: |
-        echo "Testing container: ${{ matrix.container }}"
-        cd docker_instances/${{ matrix.container }}
-
-        # Build single platform (uses locally built base images from previous step)
-        docker build --tag test/${{ matrix.container }}:test .
-
-        # Crawlers paused with enabled: false in crawlers.yaml are only built, never run:
-        # starting them would contact the (possibly not yet permitted) source again.
-        if echo '${{ needs.load-registry.outputs.disabled-containers }}' | jq -e --arg c "${{ matrix.container }}" 'index($c)' > /dev/null; then
-          echo "${{ matrix.container }} is disabled (enabled: false) - image built, start test skipped"
-          exit 0
-        fi
-
-        # Basic start test with the same hardening as production (see compose.yaml):
-        # non-root, read-only root filesystem, no capabilities, only /tmp and the
-        # output folder are writable. Pass env vars so credential-dependent
-        # containers reach the scheduler without crashing on missing secrets.
-        out_dir="$RUNNER_TEMP/out_${{ matrix.container }}"
-        mkdir -p "$out_dir" && chmod 777 "$out_dir"
-        docker run -d --name test_${{ matrix.container }} \
+        docker build --tag test/${{ matrix.service }}:test services/${{ matrix.service }}
+        # Same hardening as compose.yaml: non-root, read-only root filesystem, no capabilities
+        docker run -d --name test_svc \
           --read-only --cap-drop ALL --security-opt no-new-privileges \
-          --user 1234:1234 \
-          --tmpfs /tmp:rw,noexec,nosuid,size=64m \
-          --tmpfs /data:rw,mode=1777 \
-          -v "$out_dir:/app/output" \
-          -e FREIWILLIGEN_AGENTUR_API_KEY=${{ secrets.FREIWILLIGEN_AGENTUR_API_KEY }} \
-          -e WOCHENMARKT_CLIENT_ID=${{ secrets.WOCHENMARKT_CLIENT_ID }} \
-          -e WOCHENMARKT_CLIENT_SECRET=${{ secrets.WOCHENMARKT_CLIENT_SECRET }} \
-          test/${{ matrix.container }}:test
-        sleep 20
-
-        # Capture logs before any cleanup
-        docker logs test_${{ matrix.container }} > "$RUNNER_TEMP/logs_${{ matrix.container }}.txt" 2>&1 || true
-        cat "$RUNNER_TEMP/logs_${{ matrix.container }}.txt"
-
-        # Hardening must not break the crawler: it may only write to /tmp, /data and /app/output
-        if grep -qiE "Read-only file system|PermissionError|Permission denied|readonly database" "$RUNNER_TEMP/logs_${{ matrix.container }}.txt"; then
-          echo "Container writes outside its writable paths (hardening violation)"
-          docker rm -f test_${{ matrix.container }} || true
+          --user 1234:1234 --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+          test/${{ matrix.service }}:test
+        sleep 15
+        docker logs test_svc 2>&1 | tee logs.txt
+        if grep -qiE "Read-only file system|PermissionError|Permission denied" logs.txt; then
+          echo "Service writes outside its writable paths (hardening violation)"
           exit 1
         fi
-
-        if docker ps | grep -q test_${{ matrix.container }}; then
-          echo "Container started successfully (still running)"
-          docker stop test_${{ matrix.container }} || true
-          docker rm test_${{ matrix.container }} || true
-        else
-          # Container already exited - check exit code
-          exit_code=$(docker inspect test_${{ matrix.container }} --format='{{.State.ExitCode}}' 2>/dev/null || echo "1")
-          docker rm test_${{ matrix.container }} || true
-          if [ "$exit_code" = "0" ]; then
-            echo "Container ran and exited cleanly (exit code 0)"
-          else
-            echo "Container failed to start (exit code $exit_code)"
-            exit 1
-          fi
-        fi
+        docker ps --filter name=test_svc --filter status=running | grep -q test_svc || { echo "Service not running"; exit 1; }
 
   summary:
     runs-on: ubuntu-latest
-    needs: [load-registry, detect-changes, test-config-crawlers, test-temporal, build-base-images, test-containers]
+    needs: [detect-changes, test-changed-crawlers, test-stack, test-services]
     if: always()
 
     steps:
     - name: Test Summary
       run: |
-        echo "# Container Test Summary" >> $GITHUB_STEP_SUMMARY
-        echo "" >> $GITHUB_STEP_SUMMARY
-
-        echo "## Registry Data (from crawlers.yaml)" >> $GITHUB_STEP_SUMMARY
-        echo "- Total containers: $(echo '${{ needs.load-registry.outputs.containers }}' | jq 'length')" >> $GITHUB_STEP_SUMMARY
-        echo "- Config directories: ${{ needs.load-registry.outputs.config-dirs }}" >> $GITHUB_STEP_SUMMARY
-        echo "- Base images: ${{ needs.load-registry.outputs.base-images }}" >> $GITHUB_STEP_SUMMARY
-        echo "" >> $GITHUB_STEP_SUMMARY
-
-        echo "## Changes Detected" >> $GITHUB_STEP_SUMMARY
-        echo "- Registry changed: ${{ needs.detect-changes.outputs.registry-changed }}" >> $GITHUB_STEP_SUMMARY
-        echo "- Base images changed: ${{ needs.detect-changes.outputs.base-images-changed }}" >> $GITHUB_STEP_SUMMARY
-        echo "- Generic scraper changed: ${{ needs.detect-changes.outputs.generic-scraper-changed }}" >> $GITHUB_STEP_SUMMARY
-        echo "- Configs changed: ${{ needs.detect-changes.outputs.configs-changed }}" >> $GITHUB_STEP_SUMMARY
-        echo "- Changed containers: ${{ needs.detect-changes.outputs.changed-containers }}" >> $GITHUB_STEP_SUMMARY
-        echo "" >> $GITHUB_STEP_SUMMARY
-
-        echo "## Test Results" >> $GITHUB_STEP_SUMMARY
-
-        if [ "${{ needs.test-config-crawlers.result }}" == "success" ] || [ "${{ needs.test-config-crawlers.result }}" == "skipped" ]; then
-          echo "- Config Crawlers: ✅ Passed" >> $GITHUB_STEP_SUMMARY
-        else
-          echo "- Config Crawlers: ❌ Failed" >> $GITHUB_STEP_SUMMARY
-        fi
-
-        if [ "${{ needs.test-temporal.result }}" == "success" ] || [ "${{ needs.test-temporal.result }}" == "skipped" ]; then
-          echo "- Temporal Smoke Test: ✅ Passed" >> $GITHUB_STEP_SUMMARY
-        else
-          echo "- Temporal Smoke Test: ❌ Failed" >> $GITHUB_STEP_SUMMARY
-        fi
-
-        if [ "${{ needs.build-base-images.result }}" == "success" ] || [ "${{ needs.build-base-images.result }}" == "skipped" ]; then
-          echo "- Base Images: ✅ Passed" >> $GITHUB_STEP_SUMMARY
-        else
-          echo "- Base Images: ❌ Failed" >> $GITHUB_STEP_SUMMARY
-        fi
-
-        if [ "${{ needs.test-containers.result }}" == "success" ] || [ "${{ needs.test-containers.result }}" == "skipped" ]; then
-          echo "- Container Tests: ✅ Passed" >> $GITHUB_STEP_SUMMARY
-        else
-          echo "- Container Tests: ❌ Failed" >> $GITHUB_STEP_SUMMARY
-        fi
+        {
+          echo "# Test Summary"
+          echo ""
+          echo "- Changed crawlers ${{ needs.detect-changes.outputs.crawlers }}: ${{ needs.test-changed-crawlers.result }}"
+          echo "- Stack smoke test: ${{ needs.test-stack.result }}"
+          echo "- Services ${{ needs.detect-changes.outputs.services }}: ${{ needs.test-services.result }}"
+        } >> $GITHUB_STEP_SUMMARY
+        for result in "${{ needs.test-changed-crawlers.result }}" "${{ needs.test-stack.result }}" "${{ needs.test-services.result }}"; do
+          [ "$result" = "failure" ] && exit 1
+        done
+        exit 0

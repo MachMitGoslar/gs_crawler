@@ -127,10 +127,8 @@ _API endpoints and services_
 ```
 crawlers.yaml              <- Single source of truth
      |
-     +-> Temporal workers  <- Read schedule, enabled and worker group at start (mounted)
-     +-> compose.temporal.yaml <- Generated (workers per group) from temporal/compose.template.yaml
-     +-> compose.yaml      <- Generated; only services outside Temporal (068)
-     +-> compose.dev.yaml  <- Generated via ./scripts/generate-compose.py
+     +-> Temporal workers  <- Read schedule, enabled, group and options at start (mounted)
+     +-> compose.yaml      <- Generated from infra/compose.template.yaml (workers per group, services)
      +-> README.md tables  <- Generated via ./scripts/generate-readme.py
 ```
 
@@ -138,9 +136,9 @@ crawlers.yaml              <- Single source of truth
 
 | Type | Location | Description |
 |:-----|:---------|:------------|
-| **custom** | `docker_instances/XXX_name/` | Own Python script, runs unchanged in the worker of its group |
-| **config** | `crawler_configs/simple/` | YAML config for the generic scraper (worker `generic`) |
-| **config** | `crawler_configs/tschuessschule/` | YAML config for the nested scraper (worker `generic`) |
+| **config** | `crawlers/<id>/config.yaml` | YAML config for the generic scraper (worker `generic`) |
+| **custom** | `crawlers/<id>/script.py` | Own Python script, runs unchanged in the worker of its group |
+| **custom** | `crawlers/<id>/workflow.py` | Own Temporal workflow with its own activities |
 
 `runtime: temporal` and `worker: <group>` in `crawlers.yaml` decide where a crawler runs. Worker groups
 (`settings.temporal_workers`): `generic`, `data`, `html`, `media` and one worker per secret (`freiwilligen`,
@@ -148,7 +146,7 @@ crawlers.yaml              <- Single source of truth
 
 ## Development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed setup instructions.
+See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) for the folder structure, adding crawlers and debugging.
 
 ### Key Commands
 
@@ -186,4 +184,4 @@ Every crawler writes to its own folder `httpdocs/crawler/<id>/` (mounted as `/ap
 ---
 
 **Configuration:** [`crawlers.yaml`](crawlers.yaml)
-**Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md)
+**Docs:** [CONTRIBUTING](docs/CONTRIBUTING.md) · [MIGRATION](docs/MIGRATION.md) · [HARDENING](docs/HARDENING.md) · [Crawler-Übersicht](docs/crawlers.md) · [Config-Format](docs/crawler-config.md)
