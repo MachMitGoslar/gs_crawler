@@ -7,6 +7,8 @@ from xml.etree import ElementTree as ET
 from datetime import datetime
 
 from temporalio import activity, workflow
+
+from runtime.paths import output_root
 from dataclasses import dataclass
 
 with workflow.unsafe.imports_passed_through():
@@ -14,7 +16,7 @@ with workflow.unsafe.imports_passed_through():
 
 # Konfiguration
 URL = "https://www.goslar.de/leben-in-goslar/senioren/seniorenzeitung"
-FILE_PATH = "./output/001_senioren/001_senioren_feed.xml"
+FILE_PATH = str(output_root() / "001_senioren" / "001_senioren_feed.xml")
 REQUEST_TIMEOUT = 20
 
 def ensure_directory_exists(path: str, permissions: int = 0o755) -> bool:

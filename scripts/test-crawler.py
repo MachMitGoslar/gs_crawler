@@ -52,17 +52,32 @@ WORKER_VENV = WORKER_DIR / ".venv-test"
 # Runs one crawler through the worker's activities, outside of Temporal: same code, environment,
 # secret handling and output checks as in production.
 RUN_ACTIVITIES = """
-import sys
-from temporalio.testing import ActivityEnvironment
+import asyncio, sys, uuid
+from concurrent.futures import ThreadPoolExecutor
+from temporalio.testing import ActivityEnvironment, WorkflowEnvironment
+from temporalio.worker import Worker
 from runtime.registry import load_registry
-from workflows import kind, scheduled_run
+from workflows import WORKFLOW_RUNNER, kind, scheduled_run
 from workflows.generic import save_output, scrape_config, scrape_page
 crawler = next(c for c in load_registry() if c.id == sys.argv[1])
 run, env = scheduled_run(crawler), ActivityEnvironment()
+
+async def run_workflow():
+    # Own workflows run for real, in Temporal's sandbox, on a local test server
+    entry = run["entry"]
+    async with await WorkflowEnvironment.start_time_skipping() as wf_env:
+        async with Worker(wf_env.client, task_queue="test", workflows=[entry["workflow_class"]],
+                          activities=entry["activities"], activity_executor=ThreadPoolExecutor(4),
+                          workflow_runner=WORKFLOW_RUNNER):
+            return await wf_env.client.execute_workflow(entry["workflow_class"].run, *run["args"],
+                                                        id=f"test-{uuid.uuid4()}", task_queue="test")
+
 if kind(crawler) == "config":
     config = env.run(scrape_config, run["args"][0].config_path)
     result = env.run(scrape_page, config)
     print(env.run(save_output, result.entries, result.single_entry, config), "Einträge")
+elif kind(crawler) == "workflow":
+    print("Ergebnis:", asyncio.run(run_workflow()))
 else:
     env.run(run["entry"]["activities"][0], *run["args"])
 """
@@ -85,10 +100,6 @@ def test_crawler(crawler):
     crawler_id = crawler['id']
     if crawler.get('runtime') != 'temporal':
         return None, "Dienst ausserhalb von Temporal, kein Crawler-Lauf (skip)"
-    folder = PROJECT_ROOT / "crawlers" / crawler_id
-    if (folder / "workflow.py").exists():
-        return None, "eigener Temporal-Workflow, getestet vom Smoke-Test (skip)"
-
     TEST_OUTPUT_DIR.mkdir(exist_ok=True)
     (TEST_OUTPUT_DIR / crawler_id).mkdir(exist_ok=True)
     (TEST_OUTPUT_DIR / "_data").mkdir(exist_ok=True)

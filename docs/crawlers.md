@@ -44,7 +44,7 @@ Beschreibung, Zeiten in UTC.
 - **Perspektive:** als JSON-Schnittstelle direkt aus GS_MMH_WEB ausliefern statt die eigene Seite zu scrapen
 
 #### 027_erster_freitag - Erster Freitag Events
-- **Laufzeit:** Temporal-Worker `data`
+- **Laufzeit:** eigener Workflow (`crawlers/027_erster_freitag/workflow.py`), Temporal-Worker `data`
 - **Cron:** `0 9 * * *` (täglich um 09:00 Uhr)
 - **Aufgabe:** Events zum "Ersten Freitag" in Goslar
 - **Quelle:** https://insides.goslar-app.de/1-freitag-goslar
@@ -139,7 +139,7 @@ Beschreibung, Zeiten in UTC.
 ### 🚨 Sicherheit & Umwelt
 
 #### 045_naturgefahren - Naturgefahren
-- **Laufzeit:** Temporal-Worker `data`
+- **Laufzeit:** eigener Workflow (`crawlers/045_naturgefahren/workflow.py`), Temporal-Worker `data`
 - **Cron:** `*/15 * * * *` (alle 15 Minuten)
 - **Aufgabe:** Wetterwarnungen und Naturgefahren für Goslar
 - **Quelle:** https://www.naturgefahrenportal.de/de/alerts

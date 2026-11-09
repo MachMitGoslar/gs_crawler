@@ -1,27 +1,13 @@
-"""Busflotte der Stadtbus Goslar GmbH als Card-/Index-/Detail-JSON."""
-
-import json
-import os
+"""Busflotte der Stadtbus Goslar GmbH: aus der GöBUS-API Card, Index und Detail-JSON je Fahrzeug bauen."""
 import random
 import re
-import sys
 from datetime import datetime
 from html import escape
-from pathlib import Path
+from typing import Any
 from urllib.parse import urljoin
 
-import requests
-
-SCRIPT_DIR = Path(__file__).resolve().parent
-REPO_ROOT = SCRIPT_DIR.parent.parent
-
-# OUTPUT_DIR setzt der Temporal-Worker; im alten Container bleibt es /app/output
-if os.environ.get("OUTPUT_DIR"):
-    OUTPUT_DIR = Path(os.environ["OUTPUT_DIR"])
-elif Path("/app/output").exists():
-    OUTPUT_DIR = Path("/app/output")
-else:
-    OUTPUT_DIR = REPO_ROOT / "httpdocs" / "crawler" / "073_busflotte"
+from temporalio import activity
+from temporalio.exceptions import ApplicationError
 
 API_URL = "https://www.goebus.de/unternehmen/api.php"
 COMPANY_ID = 27  # Stadtbus Goslar GmbH
@@ -33,22 +19,7 @@ BASE_URL = "https://crawler.goslar.app/crawler/073_busflotte"
 CARD_FILE = "073_busflotte_card.json"
 INDEX_FILE = "073_busflotte_alle.json"
 DETAIL_FILE_TEMPLATE = "073_busflotte_{vehicle_number}.json"
-DETAIL_FILE_PATTERN = "073_busflotte_*.json"
-
-
-def fetch_fleet():
-    response = requests.get(
-        API_URL,
-        params={"cid": COMPANY_ID, "cat": "fleet"},
-        timeout=60,
-    )
-    response.raise_for_status()
-    payload = response.json()
-
-    if isinstance(payload, dict):
-        payload = payload.get("data") or []
-
-    return [vehicle for vehicle in payload if isinstance(vehicle, dict)]
+DETAIL_FILE_PATTERN = "073_busflotte_*.json"   # cleanup: details of vehicles no longer listed
 
 
 def clean(value):
@@ -184,50 +155,21 @@ def build_card(vehicles, featured_vehicle, fallback_timestamp):
     }
 
 
-def write_json(filename, payload):
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    path = OUTPUT_DIR / filename
-    with path.open("w", encoding="utf-8") as handle:
-        json.dump(payload, handle, ensure_ascii=False, indent=2)
-        handle.write("\n")
-    print(f"Gespeichert: {path}")
-
-
-def cleanup_detail_files(current_filenames):
-    keep = set(current_filenames) | {CARD_FILE, INDEX_FILE}
-    for path in OUTPUT_DIR.glob(DETAIL_FILE_PATTERN):
-        if path.name not in keep:
-            path.unlink()
-            print(f"Entfernt: {path}")
-
-
-def main():
-    try:
-        vehicles = fetch_fleet()
-    except (requests.RequestException, ValueError) as exc:
-        print(f"GöBUS-API nicht erreichbar oder unlesbar: {exc}", file=sys.stderr)
-        sys.exit(1)
-
-    vehicles = [vehicle for vehicle in vehicles if vehicle.get("id")]
+@activity.defn
+def build_fleet_files(payload: Any) -> dict[str, Any]:
+    """All output files as {filename: JSON}; the workflow writes them and removes stale detail files."""
+    if isinstance(payload, dict):
+        payload = payload.get("data") or []
+    vehicles = [vehicle for vehicle in payload if isinstance(vehicle, dict) and vehicle.get("id")]
     if not vehicles:
-        print("GöBUS-API lieferte keine Fahrzeuge. Abbruch ohne Ueberschreiben.", file=sys.stderr)
-        sys.exit(1)
+        # Retried; afterwards red without overwriting the previous files
+        raise ApplicationError("GöBUS-API lieferte keine Fahrzeuge", type="NoEntries")
 
     vehicles.sort(key=lambda vehicle: (len(clean(vehicle.get("vehicle_number"))), clean(vehicle.get("vehicle_number"))))
     now_iso = datetime.now().strftime("%Y-%m-%dT%H:%M")
 
-    detail_filenames = []
-    for vehicle in vehicles:
-        filename = detail_filename(vehicle)
-        detail_filenames.append(filename)
-        write_json(filename, build_detail(vehicle, now_iso))
-
-    write_json(INDEX_FILE, [build_index_entry(vehicle, now_iso) for vehicle in vehicles])
-    write_json(CARD_FILE, build_card(vehicles, random.choice(vehicles), now_iso))
-    cleanup_detail_files(detail_filenames)
-
-    print(f"{len(vehicles)} aktive Fahrzeuge der Stadtbus Goslar GmbH exportiert.")
-
-
-if __name__ == "__main__":
-    main()
+    files = {detail_filename(vehicle): build_detail(vehicle, now_iso) for vehicle in vehicles}
+    files[INDEX_FILE] = [build_index_entry(vehicle, now_iso) for vehicle in vehicles]
+    files[CARD_FILE] = build_card(vehicles, random.choice(vehicles), now_iso)
+    activity.logger.info(f"{len(vehicles)} aktive Fahrzeuge der Stadtbus Goslar GmbH")
+    return files

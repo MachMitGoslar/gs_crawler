@@ -1,4 +1,5 @@
 # workflows/base.py
+from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any, Callable, TypedDict
 
@@ -22,3 +23,12 @@ ACTIVITY_RETRY = RetryPolicy(
     initial_interval=timedelta(seconds=5),
     backoff_coefficient=2.0,
 )
+
+
+@dataclass
+class CrawlerContext:
+    """Input of every own workflow (crawlers/<id>/workflow.py), taken from crawlers.yaml when the schedule is set."""
+    crawler_id: str
+    expected_files: list[str] = field(default_factory=list)
+    assets: list[str] = field(default_factory=list)
+    secrets: list[str] = field(default_factory=list)   # names only, values stay in the worker

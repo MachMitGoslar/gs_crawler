@@ -59,8 +59,26 @@ Format und Optionen (Selektoren, `sort`, `from_page`, `:scope`, `retry`): [crawl
    `env` und `secrets` (nur Namen; die Werte stehen in `.env`).
 4. `./scripts/generate-all.sh`, dann `python3 scripts/test-crawler.py <id>`.
 
-Ein eigener Temporal-Workflow (`workflow.py` + `__init__.py` mit `WORKFLOW` und `ACTIVITIES`) lohnt sich, wenn
-einzelne Schritte getrennt wiederholt werden sollen; Beispiele: `crawlers/001_senioren`, `crawlers/014_kunst_in_ar`.
+### Eigener Workflow (Ziel für alle Skript-Crawler)
+
+Ein eigener Workflow (`workflow.py` + `activities.py` + `__init__.py` mit `WORKFLOW` und `ACTIVITIES`) zerlegt den
+Lauf in Schritte, die Temporal einzeln wiederholt und in der UI zeigt. Das Muster ist immer
+**fetch → parse → write → finish**; nur `parse` schreibt jeder Crawler selbst, der Rest kommt aus den gemeinsamen
+Activities (`worker/activities/`) über die Helfer in `worker/workflows/steps.py`:
+
+| Schritt | Aufruf | Was es tut |
+|---|---|---|
+| fetch | `steps.fetch_text(Fetch(url))`, `steps.fetch_json(...)` | HTTP mit Timeout; 4xx sofort rot, 5xx/429/Timeouts mit Retry; Secrets nur per Name (`secret_params`) |
+| parse | `workflow.execute_activity(parse, data, **steps.PARSE)` | crawlerspezifisch: Daten → `{dateiname: JSON}` |
+| write | `steps.write(Outputs(ctx.crawler_id, json_files=...))` | atomar, nur im eigenen Ordner |
+| cleanup | `steps.cleanup(ctx, "073_busflotte_*.json", keep=...)` | verwaiste Detaildateien entfernen |
+| finish | `steps.finish(ctx, started, ui_kit=False)` | Assets aus `crawlers.yaml` kopieren, erwartete Dateien prüfen |
+
+Vorlagen: `crawlers/073_busflotte` (JSON-API, viele Dateien), `crawlers/045_naturgefahren` (große Daten in einer
+eigenen Activity reduzieren, optionaler Fallback), `crawlers/027_erster_freitag` (HTML-Seite, Standard-Eintrag).
+Der Workflow bekommt einen `CrawlerContext` (ID, erwartete Dateien, Assets, Secret-Namen) aus `crawlers.yaml`.
+Daten zwischen den Schritten laufen durch die Temporal-History (max. 2 MB); große Rohdaten daher in einer
+eigenen Activity laden und reduzieren (`activities.http.get`).
 Workflow-Code läuft in Temporals Sandbox und muss deterministisch sein: kein Netzwerk, keine Dateien, kein
 `datetime.now()`/`random` (stattdessen `workflow.now()`/`workflow.random()`); alle I/O gehört in Activities.
 Der Ordner wird als `crawlers.c_<id>` importiert, weil `001_…` kein gültiger Modulname ist

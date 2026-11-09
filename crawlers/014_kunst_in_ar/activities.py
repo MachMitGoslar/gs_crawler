@@ -5,6 +5,8 @@ import re
 from datetime import datetime
 
 from temporalio import activity, workflow
+
+from runtime.paths import output_root
 from dataclasses import dataclass
 from bs4 import BeautifulSoup
 import random
@@ -18,7 +20,7 @@ with workflow.unsafe.imports_passed_through():
 
 CRAWLER_URL = "https://kunst-in-ar.de/crawler.html"
 BASE_URL = "https://kunst-in-ar.de"
-FILE_PATH = "./output/014_kunst_in_ar/017-kunst-in-ar-single.json"
+FILE_PATH = str(output_root() / "014_kunst_in_ar" / "017-kunst-in-ar-single.json")
 REQUEST_TIMEOUT = 20
 
 @dataclass

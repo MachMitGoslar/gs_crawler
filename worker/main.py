@@ -7,7 +7,7 @@ import sys
 from temporalio.client import Client
 from temporalio.worker import Worker
 
-from workflows import has_code, scheduled_run
+from workflows import WORKFLOW_RUNNER, has_code, scheduled_run
 from runtime.registry import load_registry
 from runtime.health import HEALTH_CRON, HEALTH_SCHEDULE_ID, HEALTH_TASK_QUEUE, HealthCheckWorkflow, find_stale_outputs
 from runtime.scheduler import ensure_health_schedule, ensure_schedule, remove_stale_schedules
@@ -64,6 +64,7 @@ async def main() -> None:
             workflows=[entry["workflow_class"]],
             activities=entry["activities"],
             activity_executor=executor,
+            workflow_runner=WORKFLOW_RUNNER,
             # Caps parallel requests per queue, e.g. when many configs start at the same minute
             max_concurrent_activities=int(os.getenv("MAX_CONCURRENT_ACTIVITIES", "4")),
         )
