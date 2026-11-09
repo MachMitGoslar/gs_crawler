@@ -61,6 +61,10 @@ Format und Optionen (Selektoren, `sort`, `from_page`, `:scope`, `retry`): [crawl
 
 Ein eigener Temporal-Workflow (`workflow.py` + `__init__.py` mit `WORKFLOW` und `ACTIVITIES`) lohnt sich, wenn
 einzelne Schritte getrennt wiederholt werden sollen; Beispiele: `crawlers/001_senioren`, `crawlers/014_kunst_in_ar`.
+Workflow-Code läuft in Temporals Sandbox und muss deterministisch sein: kein Netzwerk, keine Dateien, kein
+`datetime.now()`/`random` (stattdessen `workflow.now()`/`workflow.random()`); alle I/O gehört in Activities.
+Der Ordner wird als `crawlers.c_<id>` importiert, weil `001_…` kein gültiger Modulname ist
+(`worker/runtime/crawler_import.py`).
 
 ## Fehlersuche
 

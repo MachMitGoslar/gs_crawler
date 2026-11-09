@@ -5,7 +5,7 @@ import logging
 import os
 import sys
 from temporalio.client import Client
-from temporalio.worker import UnsandboxedWorkflowRunner, Worker
+from temporalio.worker import Worker
 
 from workflows import has_code, scheduled_run
 from runtime.registry import load_registry
@@ -66,8 +66,6 @@ async def main() -> None:
             activity_executor=executor,
             # Caps parallel requests per queue, e.g. when many configs start at the same minute
             max_concurrent_activities=int(os.getenv("MAX_CONCURRENT_ACTIVITIES", "4")),
-            # Workflows from crawlers/<id>/ cannot be re-imported by the sandbox (see workflows/base.py)
-            **({} if entry.get("sandboxed", True) else {"workflow_runner": UnsandboxedWorkflowRunner()}),
         )
         for task_queue, entry in entries.items()
     ]

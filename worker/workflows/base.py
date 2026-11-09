@@ -5,13 +5,9 @@ from typing import Any, Callable, TypedDict
 from temporalio.common import RetryPolicy
 
 # Schedule, enabled state and worker group come from crawlers.yaml (runtime/registry.py)
-class CrawlerEntry(TypedDict, total=False):
+class CrawlerEntry(TypedDict):
     workflow_class: type             # any @workflow.defn decorated class
     activities: list[Callable[..., Any]]
-    # False for workflows in crawlers/<id>/: Temporal's sandbox re-imports a workflow with
-    # `from <module> import ...`, and crawlers.001_senioren is no valid module name there.
-    # Such workflow code must stay deterministic on its own (all I/O in activities).
-    sandboxed: bool
 
 
 class ScheduledRun(TypedDict):
