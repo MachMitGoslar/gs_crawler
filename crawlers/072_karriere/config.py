@@ -3,21 +3,14 @@
 import os
 
 
-BASE_DIR = os.path.dirname(__file__)
-
-DEFAULT_HOST = "0.0.0.0"
-DEFAULT_PORT = 8000
 DEFAULT_LOCATION = "Goslar"
 FIXED_RADIUS_KM = "60"
 DEFAULT_TIMEOUT_SECONDS = 30
 DEFAULT_PAGE_SIZE = 100
 APP_BASE_PATH = os.getenv("KARRIERE_BASE_PATH", "/karriere").rstrip("/") or ""
 
-HTML_TEMPLATE_PATH = os.path.join(BASE_DIR, "jobs.html")
-DETAIL_HTML_TEMPLATE_PATH = os.path.join(BASE_DIR, "job_detail.html")
 
 BUNDESAPI_BASE_URL = "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs"
-BUNDESAPI_JOBDETAILS_BASE_URL = "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobdetails"
 BUNDESAPI_KEY = "jobboerse-jobsuche"
 ARBEITGEBERLOGO_BASE_URL = "https://rest.arbeitsagentur.de/vermittlung/ag-darstellung-service/ct/v1/arbeitgeberlogo"
 

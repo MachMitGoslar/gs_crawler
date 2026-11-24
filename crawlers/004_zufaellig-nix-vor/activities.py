@@ -1,25 +1,24 @@
-import os
+"""Zufällig nix vor? Täglich ein Vorschlag aus der gepflegten Liste, dazu Übersicht und Gesamtliste als HTML."""
 import hashlib
 import json
-import shutil
 from datetime import date, datetime
-from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
+from temporalio import activity
+from temporalio.exceptions import ApplicationError
 
-SCRIPT_DIR = Path(__file__).resolve().parent
-# OUTPUT_DIR/UI_KIT_DIR setzt der Temporal-Worker; im alten Container bleiben die Pfade unter /app
-OUTPUT_DIR = Path(os.environ.get("OUTPUT_DIR", "/app/output"))
-SOURCE_JSON_FILE = "004_zufaellig-nix-vor-alle.json"
+from activities import Outputs, render_template
+from runtime.paths import crawlers_root
+
+CRAWLER_ID = "004_zufaellig-nix-vor"
+SOURCE_JSON_FILE = "004_zufaellig-nix-vor-alle.json"   # gepflegte Liste im Crawler-Ordner
 EXPORT_JSON_FILE = "004_zufaellig-nix-vor.json"
 EXPORT_ALL_JSON_FILE = "004_zufaellig-nix-vor-alle.json"
 EXPORT_HTML_FILE = "004_zufaellig-nix-vor.html"
 EXPORT_ALL_HTML_FILE = "004_zufaellig-nix-vor-alle.html"
 INDEX_HTML_URL = "https://crawler.goslar.app/crawler/004_zufaellig-nix-vor/004_zufaellig-nix-vor.html"
-UI_KIT_DIR = Path(os.environ.get("UI_KIT_DIR", SCRIPT_DIR / "ui-kit"))
-EXPORT_UI_KIT_FILES = ["goslar-ui.css", "goslar-ui.js"]
 EMBED_CHECK_TIMEOUT_SECONDS = 6
 PUBLIC_ORIGIN = "{uri.scheme}://{uri.netloc}".format(uri=urlparse(INDEX_HTML_URL))
 
@@ -46,7 +45,7 @@ def normalize_entry(entry, index):
 
 
 def load_entries():
-    path = SCRIPT_DIR / SOURCE_JSON_FILE
+    path = crawlers_root() / CRAWLER_ID / SOURCE_JSON_FILE
     with path.open("r", encoding="utf-8") as handle:
         raw_entries = json.load(handle)
 
@@ -234,76 +233,30 @@ def normalize_header(value):
 def pick_daily_entry(entries):
     seed = f"004_zufaellig-nix-vor:{date.today().isoformat()}"
     digest = hashlib.sha256(seed.encode("utf-8")).hexdigest()
-    index = int(digest[:12], 16) % len(entries)
-    return entries[index]
+    return entries[int(digest[:12], 16) % len(entries)]
 
 
-def write_json(filename, payload):
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    path = OUTPUT_DIR / filename
-    with path.open("w", encoding="utf-8") as handle:
-        json.dump(payload, handle, ensure_ascii=False, indent=2)
-        handle.write("\n")
-    print(f"Written: {path}")
+@activity.defn
+def load_suggestions() -> list[dict]:
+    """The maintained list, each entry checked whether its page may be shown in an iframe."""
+    try:
+        entries = load_entries()
+    except ValueError as e:
+        raise ApplicationError(str(e), type="InvalidSource", non_retryable=True)
+    return enrich_embed_metadata(entries)
 
 
-def json_for_script(data):
-    return (
-        json.dumps(data, ensure_ascii=False)
-        .replace("<", "\\u003c")
-        .replace(">", "\\u003e")
-        .replace("&", "\\u0026")
-        .replace("\u2028", "\\u2028")
-        .replace("\u2029", "\\u2029")
-    )
-
-
-def write_html(entries, featured_entry):
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    html = (SCRIPT_DIR / EXPORT_HTML_FILE).read_text(encoding="utf-8")
-    html = html.replace("__SUGGESTIONS_JSON__", json_for_script(entries))
-    html = html.replace("__FEATURED_ID__", str(featured_entry["id"]))
-    target = OUTPUT_DIR / EXPORT_HTML_FILE
-    target.write_text(html, encoding="utf-8")
-    print(f"Written: {target}")
-
-
-def write_all_html(entries):
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    html = (SCRIPT_DIR / EXPORT_ALL_HTML_FILE).read_text(encoding="utf-8")
-    html = html.replace("__SUGGESTIONS_JSON__", json_for_script(entries))
-    target = OUTPUT_DIR / EXPORT_ALL_HTML_FILE
-    target.write_text(html, encoding="utf-8")
-    print(f"Written: {target}")
-
-
-def copy_ui_kit():
-    target_dir = OUTPUT_DIR / "ui-kit"
-    target_dir.mkdir(parents=True, exist_ok=True)
-    for filename in EXPORT_UI_KIT_FILES:
-        source = UI_KIT_DIR / filename
-        target = target_dir / filename
-        shutil.copyfile(source, target)
-        print(f"Copied: {target}")
-
-
-def main():
-    entries = enrich_embed_metadata(load_entries())
+@activity.defn
+def build_pages(entries: list[dict]) -> Outputs:
     daily_entry = pick_daily_entry(entries)
-    daily_card = {
-        **daily_entry,
-        "call_to_action_url": INDEX_HTML_URL,
-        "widget_type": None,
-    }
-
-    write_json(EXPORT_JSON_FILE, daily_card)
-    write_json(EXPORT_ALL_JSON_FILE, entries)
-    write_html(entries, daily_entry)
-    write_all_html(entries)
-    copy_ui_kit()
-
-    print(f"Exported {len(entries)} suggestions. Daily suggestion: {daily_entry['title']}")
-
-
-if __name__ == "__main__":
-    main()
+    daily_card = {**daily_entry, "call_to_action_url": INDEX_HTML_URL, "widget_type": None}
+    activity.logger.info(f"{len(entries)} Vorschläge, heute: {daily_entry['title']}")
+    return Outputs(
+        CRAWLER_ID,
+        json_files={EXPORT_JSON_FILE: daily_card, EXPORT_ALL_JSON_FILE: entries},
+        text_files={
+            EXPORT_HTML_FILE: render_template(CRAWLER_ID, EXPORT_HTML_FILE, {"SUGGESTIONS_JSON": entries},
+                                              {"FEATURED_ID": str(daily_entry["id"])}),
+            EXPORT_ALL_HTML_FILE: render_template(CRAWLER_ID, EXPORT_ALL_HTML_FILE, {"SUGGESTIONS_JSON": entries}),
+        },
+    )

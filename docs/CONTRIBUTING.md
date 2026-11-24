@@ -74,8 +74,17 @@ Activities (`worker/activities/`) über die Helfer in `worker/workflows/steps.py
 | cleanup | `steps.cleanup(ctx, "073_busflotte_*.json", keep=...)` | verwaiste Detaildateien entfernen |
 | finish | `steps.finish(ctx, started, ui_kit=False)` | Assets aus `crawlers.yaml` kopieren, erwartete Dateien prüfen |
 
-Vorlagen: `crawlers/073_busflotte` (JSON-API, viele Dateien), `crawlers/045_naturgefahren` (große Daten in einer
-eigenen Activity reduzieren, optionaler Fallback), `crawlers/027_erster_freitag` (HTML-Seite, Standard-Eintrag).
+Vorlagen:
+
+| Crawler | Muster |
+|---|---|
+| `073_busflotte` | JSON-API → viele Dateien, verwaiste Details aufräumen |
+| `045_naturgefahren` | große Rohdaten in einer eigenen Activity reduzieren, optionaler Fallback |
+| `027_erster_freitag` | HTML-Seite, Standard-Eintrag wenn die Quelle ausfällt |
+| `056_serviceportal`, `060_defi_kataster` | feste Card (`steps.stamp`) + statische Dateien als `assets` |
+| `004_zufaellig-nix-vor`, `046_bio_stadt_goslar` | HTML-Seiten aus Vorlagen mit `render_template` (JSON sicher eingebettet, Text escaped) |
+| `080_bereitschaftsdienste` | mehrere Quellen, je eine Activity mit eigenem Cache als Rückfall |
+| `072_karriere` | Daten > 2 MB: Abrufen bis Schreiben in einer Activity, nur `finish` als gemeinsamer Schritt |
 Der Workflow bekommt einen `CrawlerContext` (ID, erwartete Dateien, Assets, Secret-Namen) aus `crawlers.yaml`.
 Daten zwischen den Schritten laufen durch die Temporal-History (max. 2 MB); große Rohdaten daher in einer
 eigenen Activity laden und reduzieren (`activities.http.get`).

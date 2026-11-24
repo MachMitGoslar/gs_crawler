@@ -1,30 +1,20 @@
-import os
-import json
-import shutil
+"""Biostadt Goslar: Infos rund um Bio (Teaser der Unterseiten) und der Bio-Einkaufsführer mit Detail-JSON je Ort."""
+from dataclasses import dataclass, field
 from datetime import datetime
-from pathlib import Path
 from urllib.parse import urljoin
 
-import requests
 from bs4 import BeautifulSoup
+from temporalio import activity
+from temporalio.exceptions import ApplicationError
 
-SCRIPT_DIR = Path(__file__).resolve().parent
-REPO_ROOT = SCRIPT_DIR.parent.parent
+from activities import Outputs, render_template
 
-# OUTPUT_DIR/UI_KIT_DIR setzt der Temporal-Worker; im alten Container bleiben die Pfade unter /app
-if os.environ.get("OUTPUT_DIR"):
-    OUTPUT_DIR = Path(os.environ["OUTPUT_DIR"])
-elif Path("/app/output").exists():
-    OUTPUT_DIR = Path("/app/output")
-else:
-    OUTPUT_DIR = REPO_ROOT / "httpdocs" / "crawler" / "046_bio_stadt_goslar"
-
+CRAWLER_ID = "046_bio_stadt_goslar"
 CARD_FILE = "046_bio_stadt_goslar_card.json"
 ALLE_FILE = "046_bio_stadt_goslar_alle.json"
 STANDORTE_FILE = "046_bio_stadt_goslar_standorte.json"
 INDEX_HTML_FILE = "046_bio_stadt_goslar_index.html"
 DETAIL_HTML_FILE = "046_bio_stadt_goslar_detail.html"
-UI_KIT_FILES = ["goslar-ui.css", "goslar-ui.js"]
 
 # JSON-Routing wie bei 070_wochenmarkt: card.json verlinkt auf alle.json,
 # jeder Einkaufsführer-Eintrag in alle.json verlinkt auf eine eigene
@@ -57,15 +47,9 @@ ARCGIS_QUERY_URL = (
     "Bio_Einkaufsführer_WFL1/FeatureServer/0/query"
 )
 
-REQUEST_HEADERS = {"User-Agent": "gs_crawler-046-bio_stadt_goslar/1.0 (+https://goslar-app.de)"}
-
 TEASER_MAX_LENGTH = 260
-
-
-def fetch_soup(url):
-    response = requests.get(url, headers=REQUEST_HEADERS, timeout=20)
-    response.raise_for_status()
-    return BeautifulSoup(response.text, "html.parser")
+ARCGIS_PARAMS = {"where": "1=1", "outFields": "*", "returnGeometry": "false", "f": "json"}
+DETAIL_FILE_PATTERN = "046_bio_stadt_goslar_*.json"   # cleanup: Orte, die nicht mehr im Einkaufsführer stehen
 
 
 def truncate_teaser(text):
@@ -91,54 +75,37 @@ def first_content_image(main, page_url):
     return None
 
 
-def scrape_hub():
+def parse_hub(html):
     """Haupt-Seite Biostadt Goslar: Intro-Text + Banner-Bild."""
-    soup = fetch_soup(SOURCE_URL)
+    soup = BeautifulSoup(html, "html.parser")
     main = soup.find("main") or soup
-    intro = first_content_paragraph(main)
-    image_url = first_content_image(main, SOURCE_URL)
-    return intro, image_url
+    return first_content_paragraph(main), first_content_image(main, SOURCE_URL)
 
 
-def scrape_articles():
-    """Die 4 Unterseiten als kurze Teaser-Kacheln mit Link zur Originalseite."""
+def parse_articles(pages):
+    """Die 4 Unterseiten als kurze Teaser-Kacheln mit Link zur Originalseite (nicht erreichbare fehlen)."""
     articles = []
     for index, slug in enumerate(ARTICLE_SLUGS, start=1):
-        url = f"{SOURCE_URL}/{slug}"
-        try:
-            soup = fetch_soup(url)
-        except requests.RequestException as exc:
-            print(f"⚠️  Unterseite nicht erreichbar ({url}): {exc}")
+        html = pages.get(slug)
+        if not html:
             continue
-
+        url = f"{SOURCE_URL}/{slug}"
+        soup = BeautifulSoup(html, "html.parser")
         main = soup.find("main") or soup
-        title = soup.title.get_text(strip=True) if soup.title else slug
-        teaser = truncate_teaser(first_content_paragraph(main))
-        image_url = first_content_image(main, url)
-
-        articles.append(
-            {
-                "id": index,
-                "slug": slug,
-                "title": title,
-                "teaser": teaser,
-                "image_url": image_url,
-                "call_to_action_url": url,
-            }
-        )
+        articles.append({
+            "id": index,
+            "slug": slug,
+            "title": soup.title.get_text(strip=True) if soup.title else slug,
+            "teaser": truncate_teaser(first_content_paragraph(main)),
+            "image_url": first_content_image(main, url),
+            "call_to_action_url": url,
+        })
     return articles
 
 
-def fetch_einkaufsfuehrer():
+def parse_einkaufsfuehrer(payload):
     """Bio-Einkaufsführer: Standorte aus der öffentlichen ArcGIS-Karte."""
-    response = requests.get(
-        ARCGIS_QUERY_URL,
-        headers=REQUEST_HEADERS,
-        params={"where": "1=1", "outFields": "*", "returnGeometry": "false", "f": "json"},
-        timeout=20,
-    )
-    response.raise_for_status()
-    features = response.json().get("features", [])
+    features = payload.get("features", [])
 
     items = []
     for feature in features:
@@ -252,22 +219,6 @@ def build_shop_detail(shop, published_at):
     }
 
 
-def cleanup_shop_detail_files(current_ids):
-    """Entfernt Detail-JSON-Dateien von Orten, die nicht mehr im aktuellen
-    Einkaufsführer-Lauf vorkommen (Standorte können sich ändern)."""
-    if not OUTPUT_DIR.is_dir():
-        return
-
-    keep_filenames = {CARD_FILE, ALLE_FILE, STANDORTE_FILE, INDEX_HTML_FILE, DETAIL_HTML_FILE}
-    current_filenames = {shop_detail_filename(item_id) for item_id in current_ids}
-
-    for path in OUTPUT_DIR.glob("046_bio_stadt_goslar_*.json"):
-        if path.name in keep_filenames or path.name in current_filenames:
-            continue
-        path.unlink()
-        print(f"Removed stale file: {path}")
-
-
 def build_html_bundle(intro, banner_image_url, articles, shops, shop_count, published_at):
     """Datenstruktur für die HTML-Reserve-Ansicht (Index+Detail mit UI-Kit)."""
     map_text = (
@@ -289,85 +240,40 @@ def build_html_bundle(intro, banner_image_url, articles, shops, shop_count, publ
     }
 
 
-def json_for_script(data):
-    return (
-        json.dumps(data, ensure_ascii=False)
-        .replace("<", "\\u003c")
-        .replace(">", "\\u003e")
-        .replace("&", "\\u0026")
-        .replace('\u2028', "\\u2028")
-        .replace('\u2029', "\\u2029")
-    )
+@dataclass
+class Sources:
+    hub_html: str
+    article_pages: dict[str, str | None] = field(default_factory=dict)   # slug -> HTML, None if unreachable
+    einkaufsfuehrer: dict = field(default_factory=dict)                  # ArcGIS query result
 
 
-def write_json(filename, payload):
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    path = OUTPUT_DIR / filename
-    with open(path, "w", encoding="utf-8") as handle:
-        json.dump(payload, handle, ensure_ascii=False, indent=2)
-    print(f"Written: {path}")
-
-
-def write_html(filename, data):
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    html = (SCRIPT_DIR / filename).read_text(encoding="utf-8")
-    html = html.replace("__BIOSTADT_JSON__", json_for_script(data))
-    target = OUTPUT_DIR / filename
-    target.write_text(html, encoding="utf-8")
-    print(f"Written: {target}")
-
-
-def resolve_ui_kit_dir():
-    image_ui_kit_dir = Path(os.environ.get("UI_KIT_DIR", "/app/ui-kit"))
-    if image_ui_kit_dir.exists():
-        return image_ui_kit_dir
-    return REPO_ROOT / "worker" / "ui-kit"
-
-
-def copy_ui_kit():
-    target_dir = OUTPUT_DIR / "ui-kit"
-    target_dir.mkdir(parents=True, exist_ok=True)
-    source_dir = resolve_ui_kit_dir()
-    for filename in UI_KIT_FILES:
-        target = target_dir / filename
-        shutil.copyfile(source_dir / filename, target)
-        print(f"Copied: {target}")
-
-
-def main():
-    intro, banner_image_url = scrape_hub()
-    articles = scrape_articles()
-    shops = fetch_einkaufsfuehrer()
-
+@activity.defn
+def build_biostadt(sources: Sources) -> Outputs:
+    intro, banner_image_url = parse_hub(sources.hub_html)
+    articles = parse_articles(sources.article_pages)
+    shops = parse_einkaufsfuehrer(sources.einkaufsfuehrer)
     if not shops:
-        print("ArcGIS-Feature-Service lieferte keine Einkaufsführer-Einträge. Breche ab, ohne Output zu überschreiben.")
-        return
+        # Previously a silent stop; retried, then red without overwriting the previous files
+        raise ApplicationError("ArcGIS lieferte keine Einkaufsführer-Einträge", type="NoEntries")
 
     shop_count = len(shops)
     published_at = datetime.now().strftime("%Y-%m-%dT%H:%M")
-
-    # ── JSON-Routing (wie 070_wochenmarkt) ──────────────────────────────────
-    card = {
-        "title": "Biostadt Goslar",
-        "description": f"Bio-Einkaufsführer mit aktuell {shop_count} Orten sowie Infos rund um Bio in Goslar.",
-        "image_url": banner_image_url,
-        "call_to_action_url": f"{BASE_URL}/{ALLE_FILE}",
-        "published_at": published_at,
+    # JSON-Routing wie 070_wochenmarkt: card -> alle -> standorte -> Detail je Ort
+    json_files = {
+        CARD_FILE: {
+            "title": "Biostadt Goslar",
+            "description": f"Bio-Einkaufsführer mit aktuell {shop_count} Orten sowie Infos rund um Bio in Goslar.",
+            "image_url": banner_image_url,
+            "call_to_action_url": f"{BASE_URL}/{ALLE_FILE}",
+            "published_at": published_at,
+        },
+        ALLE_FILE: build_top_index_entries(articles, shop_count, banner_image_url, published_at),
+        STANDORTE_FILE: build_standorte_index(shops, published_at),
     }
-    write_json(CARD_FILE, card)
-    write_json(ALLE_FILE, build_top_index_entries(articles, shop_count, banner_image_url, published_at))
-    write_json(STANDORTE_FILE, build_standorte_index(shops, published_at))
+    json_files |= {shop_detail_filename(shop["id"]): build_shop_detail(shop, published_at) for shop in shops}
 
-    for shop in shops:
-        write_json(shop_detail_filename(shop["id"]), build_shop_detail(shop, published_at))
-    cleanup_shop_detail_files([shop["id"] for shop in shops])
-
-    # ── UI-Strategie in der Hinterhand (nicht verlinkt, aber aktuell) ───────
-    html_bundle = build_html_bundle(intro, banner_image_url, articles, shops, shop_count, published_at)
-    write_html(INDEX_HTML_FILE, html_bundle)
-    write_html(DETAIL_HTML_FILE, html_bundle)
-    copy_ui_kit()
-
-
-if __name__ == "__main__":
-    main()
+    # HTML-Ansicht in der Hinterhand (nicht verlinkt, aber aktuell)
+    bundle = build_html_bundle(intro, banner_image_url, articles, shops, shop_count, published_at)
+    text_files = {name: render_template(CRAWLER_ID, name, {"BIOSTADT_JSON": bundle}) for name in (INDEX_HTML_FILE, DETAIL_HTML_FILE)}
+    activity.logger.info(f"{len(articles)} Artikel, {shop_count} Orte")
+    return Outputs(CRAWLER_ID, json_files=json_files, text_files=text_files)

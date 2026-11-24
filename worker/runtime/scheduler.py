@@ -18,6 +18,8 @@ from temporalio.service import RPCError, RPCStatusCode
 from workflows.base import ScheduledRun
 from runtime.registry import RegistryCrawler
 
+RUN_TIMEOUT = timedelta(hours=1)
+
 # Marks a pause that comes from `enabled: false`, so re-enabling only lifts that pause and not one set in the UI
 REGISTRY_PAUSE_NOTE = "Pausiert: enabled: false in crawlers.yaml"
 
@@ -33,6 +35,9 @@ async def ensure_schedule(client: Client, crawler: RegistryCrawler, run: Schedul
         args=run["args"],
         id=f"{crawler.id}-scheduled-run",
         task_queue=crawler.task_queue,
+        # A run that never ends (e.g. a workflow task failing over and over) turns red after this instead of
+        # blocking every further run of the schedule (overlap SKIP)
+        execution_timeout=RUN_TIMEOUT,
     )
     spec = ScheduleSpec(
         cron_expressions=crawler.cron_expressions,

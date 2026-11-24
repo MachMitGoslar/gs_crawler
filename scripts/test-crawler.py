@@ -54,6 +54,7 @@ WORKER_VENV = WORKER_DIR / ".venv-test"
 RUN_ACTIVITIES = """
 import asyncio, sys, uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from temporalio.testing import ActivityEnvironment, WorkflowEnvironment
 from temporalio.worker import Worker
 from runtime.registry import load_registry
@@ -70,7 +71,8 @@ async def run_workflow():
                           activities=entry["activities"], activity_executor=ThreadPoolExecutor(4),
                           workflow_runner=WORKFLOW_RUNNER):
             return await wf_env.client.execute_workflow(entry["workflow_class"].run, *run["args"],
-                                                        id=f"test-{uuid.uuid4()}", task_queue="test")
+                                                        id=f"test-{uuid.uuid4()}", task_queue="test",
+                                                        execution_timeout=timedelta(minutes=5))
 
 if kind(crawler) == "config":
     config = env.run(scrape_config, run["args"][0].config_path)

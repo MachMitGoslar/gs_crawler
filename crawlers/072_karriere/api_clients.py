@@ -1,17 +1,15 @@
 """HTTP-nahe API-Clients für Jobsuche, Studiensuche und Logo-Fetches."""
 
 import json
-from base64 import b64encode
 from typing import Any
 from urllib.parse import quote, urlencode
 
 import requests
 
-from config import (
+from .config import (
     ALLOWED_BUNDESAPI_FILTERS,
     ARBEITGEBERLOGO_BASE_URL,
     BUNDESAPI_BASE_URL,
-    BUNDESAPI_JOBDETAILS_BASE_URL,
     BUNDESAPI_KEY,
     DEFAULT_PAGE_SIZE,
     DEFAULT_TIMEOUT_SECONDS,
@@ -110,12 +108,6 @@ def build_job_query(filters: dict[str, str], search_location: str, offer_type: s
             query[key] = value
     query["wo"] = search_location
     return query
-
-
-def fetch_job_detail(refnr: str) -> dict[str, Any]:
-    """Lädt die Detaildaten eines Stellenangebots anhand der Referenznummer."""
-    encoded_refnr = b64encode(refnr.encode("utf-8")).decode("ascii")
-    return fetch_bundesapi_json(f"{BUNDESAPI_JOBDETAILS_BASE_URL}/{quote(encoded_refnr, safe='')}")
 
 
 def fetch_bundesapi_json(url: str) -> dict[str, Any]:

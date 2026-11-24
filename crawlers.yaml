@@ -419,7 +419,7 @@ crawlers:
     implementation: custom
     runtime: temporal
     worker: data
-    assets: [mowas.svg]           # static file next to script.py, copied into the output folder
+    assets: [mowas.svg]           # static file in crawlers/<id>/, copied into the output folder
 
   - id: "046_bio_stadt_goslar"
     name: "Biostadt Goslar"
@@ -578,6 +578,7 @@ crawlers:
     implementation: custom
     runtime: temporal
     worker: html
+    assets: [056_serviceportal_index.html, 056_serviceportal_termin.html, 056_serviceportal_image.png]
 
   - id: "060_defi_kataster"
     name: "Defibrillatoren Kataster"
@@ -595,6 +596,7 @@ crawlers:
     implementation: custom
     runtime: temporal
     worker: html
+    assets: [index.html, script.js, style.css, data.json]
 
   - id: "080_bereitschaftsdienste"
     name: "Bereitschaftsdienste Goslar"
@@ -615,6 +617,7 @@ crawlers:
     implementation: custom
     runtime: temporal
     worker: html
+    assets: [080_bereitschaftsdienste_index.html, 080_bereitschaftsdienste_sicherheit.html, 080_bereitschaftsdienste_staedtisch.html, 080_bereitschaftsdienste_card.png]
 
 
   # === MARKET DATA ===
@@ -668,6 +671,7 @@ crawlers:
     implementation: custom
     runtime: temporal
     worker: html
+    assets: [jobs.css, jobs.js]
     notes: "Statischer Karriereportal-Export fuer Landkreis Goslar. Laedt stündlich Jobdaten und schreibt HTML plus JSON nach /app/output."
 
   # === MOBILITÄT & VERKEHR ===

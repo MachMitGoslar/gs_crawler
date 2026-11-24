@@ -1,27 +1,23 @@
-import os
+"""Bereitschaftsdienste Goslar: aktuelle Notdienst-Apotheke, Bereitschaftspraxis und zahnärztlicher Notdienst,
+dazu die statischen Seiten zu städtischen und Sicherheits-Notdiensten."""
 import json
 import math
 import re
-import ssl
-import shutil
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from urllib.parse import quote_plus
 from zoneinfo import ZoneInfo
-from urllib.error import HTTPError, URLError
-from urllib.parse import quote_plus, urlencode
-from urllib.request import Request, urlopen
 
+from temporalio import activity
+from temporalio.exceptions import ApplicationError
 
-SCRIPT_DIR = Path(__file__).resolve().parent
-# OUTPUT_DIR/UI_KIT_DIR setzt der Temporal-Worker; im alten Container bleiben die Pfade unter /app
-OUTPUT_DIR = Path(os.environ.get("OUTPUT_DIR", "/app/output"))
-UI_KIT_DIR = Path(os.environ.get("UI_KIT_DIR", SCRIPT_DIR / "ui-kit"))
+from activities import Fetch, Outputs, get, render_template
+from runtime.paths import output_root
 
+CRAWLER_ID = "080_bereitschaftsdienste"
+# Caches liegen im eigenen Ausgabeordner: der letzte gültige Dienst bleibt nutzbar, wenn eine Quelle ausfällt
+OUTPUT_DIR = output_root() / CRAWLER_ID
 EXPORT_JSON_FILE = "080_bereitschaftsdienste_card.json"
 CARD_IMAGE_FILE = "080_bereitschaftsdienste_card.png"
-UI_CSS_FILE = "goslar-ui.css"
-UI_JS_FILE = "goslar-ui.js"
-UI_OUTPUT_DIR = "ui-kit"
 INDEX_HTML_FILE = "080_bereitschaftsdienste_index.html"
 MEDICAL_HTML_FILE = "080_bereitschaftsdienste_medizinisch.html"
 SAFETY_HTML_FILE = "080_bereitschaftsdienste_sicherheit.html"
@@ -49,99 +45,46 @@ NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 LOCAL_TZ = ZoneInfo("Europe/Berlin")
 
 
-entry = {
+CARD = {
     "title": "Bereitschaftsdienste",
     "description": "Alle Notdienste der Stadt Goslar auf einen Blick – schnell finden, direkt erreichen und im Ernstfall sofort handeln.",
     "image_url": CARD_IMAGE_URL,
     "call_to_action_url": INDEX_HTML_URL,
-    "published_at": datetime.now().strftime("%Y-%m-%dT%H:%M"),
 }
 
 
-def write_json() -> None:
-    path = OUTPUT_DIR / EXPORT_JSON_FILE
-    with path.open("w", encoding="utf-8") as handle:
-        json.dump(entry, handle, ensure_ascii=False, indent=2)
-        handle.write("\n")
-    print(f"Gespeichert: {path}")
-
-
-def copy_index_file() -> None:
-    source = SCRIPT_DIR / INDEX_HTML_FILE
-    target = OUTPUT_DIR / INDEX_HTML_FILE
-    shutil.copyfile(source, target)
-    print(f"Kopiert: {target}")
-
-
-def copy_card_image_file() -> None:
-    source = SCRIPT_DIR / CARD_IMAGE_FILE
-    target = OUTPUT_DIR / CARD_IMAGE_FILE
-    shutil.copyfile(source, target)
-    print(f"Kopiert: {target}")
-
-
-def copy_ui_kit_files() -> None:
-    target_dir = OUTPUT_DIR / UI_OUTPUT_DIR
-    target_dir.mkdir(parents=True, exist_ok=True)
-    for filename in [UI_CSS_FILE, UI_JS_FILE]:
-        source = UI_KIT_DIR / filename
-        target = target_dir / filename
-        shutil.copyfile(source, target)
-        print(f"Kopiert: {target}")
-
-
-def copy_safety_file() -> None:
-    source = SCRIPT_DIR / SAFETY_HTML_FILE
-    target = OUTPUT_DIR / SAFETY_HTML_FILE
-    shutil.copyfile(source, target)
-    print(f"Kopiert: {target}")
-
-
-def copy_city_file() -> None:
-    source = SCRIPT_DIR / CITY_HTML_FILE
-    target = OUTPUT_DIR / CITY_HTML_FILE
-    shutil.copyfile(source, target)
-    print(f"Kopiert: {target}")
-
-
-def write_medical_file(pharmacy: dict[str, str], doctor: dict[str, str], dentist: dict[str, str]) -> None:
-    source = SCRIPT_DIR / MEDICAL_HTML_FILE
-    target = OUTPUT_DIR / MEDICAL_HTML_FILE
-    html = source.read_text(encoding="utf-8")
-    replacements = {
-        "__PHARMACY_NAME__": pharmacy.get("name") or "Keine Notdienstapotheke gefunden",
-        "__PHARMACY_ADDRESS__": pharmacy.get("address") or "Adresse nicht verfügbar",
-        "__PHARMACY_DISTANCE__": pharmacy.get("distance_label") or "- km entfernt",
-        "__PHARMACY_PHONE__": pharmacy.get("telephone") or "Keine Telefonnummer",
-        "__PHARMACY_TEL_HREF__": pharmacy.get("telephone_href") or "#",
-        "__PHARMACY_ROUTE_HREF__": pharmacy.get("route_href") or "#",
-        "__PHARMACY_EXTERNAL_HREF__": "https://www.apotheken.de/apotheken-und-notdienste-suchen/goslar/",
-        "__PHARMACY_LAT__": pharmacy.get("latitude") or "",
-        "__PHARMACY_LON__": pharmacy.get("longitude") or "",
-        "__DOCTOR_NAME__": doctor.get("name") or "Keine Bereitschaftspraxis gefunden",
-        "__DOCTOR_ADDRESS__": doctor.get("address") or "Adresse nicht verfügbar",
-        "__DOCTOR_DISTANCE__": doctor.get("distance_label") or "- km entfernt",
-        "__DOCTOR_PHONE__": doctor.get("telephone") or "116117",
-        "__DOCTOR_TEL_HREF__": doctor.get("telephone_href") or "tel:116117",
-        "__DOCTOR_ROUTE_HREF__": doctor.get("route_href") or "#",
-        "__DOCTOR_EXTERNAL_HREF__": "https://bereitschaftspraxen.116117.de/",
-        "__DOCTOR_LAT__": doctor.get("latitude") or "",
-        "__DOCTOR_LON__": doctor.get("longitude") or "",
-        "__DENTIST_NAME__": dentist.get("name") or "Kein zahnärztlicher Notdienst gefunden",
-        "__DENTIST_ADDRESS__": dentist.get("address") or "Adresse nicht verfügbar",
-        "__DENTIST_DISTANCE__": dentist.get("distance_label") or "- km entfernt",
-        "__DENTIST_PHONE__": dentist.get("telephone") or "Keine Telefonnummer",
-        "__DENTIST_TEL_HREF__": dentist.get("telephone_href") or "#",
-        "__DENTIST_ROUTE_HREF__": dentist.get("route_href") or "#",
-        "__DENTIST_EXTERNAL_HREF__": dentist.get("external_href") or DENTIST_SERVICE_URL,
-        "__DENTIST_LAT__": dentist.get("latitude") or "",
-        "__DENTIST_LON__": dentist.get("longitude") or "",
-        "__DENTIST_DATE__": dentist.get("date_label") or "",
+def medical_placeholders(pharmacy: dict[str, str], doctor: dict[str, str], dentist: dict[str, str]) -> dict[str, str]:
+    """Text for the placeholders __NAME__ of the medical page; render_template escapes every value."""
+    return {
+        "PHARMACY_NAME": pharmacy.get("name") or "Keine Notdienstapotheke gefunden",
+        "PHARMACY_ADDRESS": pharmacy.get("address") or "Adresse nicht verfügbar",
+        "PHARMACY_DISTANCE": pharmacy.get("distance_label") or "- km entfernt",
+        "PHARMACY_PHONE": pharmacy.get("telephone") or "Keine Telefonnummer",
+        "PHARMACY_TEL_HREF": pharmacy.get("telephone_href") or "#",
+        "PHARMACY_ROUTE_HREF": pharmacy.get("route_href") or "#",
+        "PHARMACY_EXTERNAL_HREF": "https://www.apotheken.de/apotheken-und-notdienste-suchen/goslar/",
+        "PHARMACY_LAT": pharmacy.get("latitude") or "",
+        "PHARMACY_LON": pharmacy.get("longitude") or "",
+        "DOCTOR_NAME": doctor.get("name") or "Keine Bereitschaftspraxis gefunden",
+        "DOCTOR_ADDRESS": doctor.get("address") or "Adresse nicht verfügbar",
+        "DOCTOR_DISTANCE": doctor.get("distance_label") or "- km entfernt",
+        "DOCTOR_PHONE": doctor.get("telephone") or "116117",
+        "DOCTOR_TEL_HREF": doctor.get("telephone_href") or "tel:116117",
+        "DOCTOR_ROUTE_HREF": doctor.get("route_href") or "#",
+        "DOCTOR_EXTERNAL_HREF": "https://bereitschaftspraxen.116117.de/",
+        "DOCTOR_LAT": doctor.get("latitude") or "",
+        "DOCTOR_LON": doctor.get("longitude") or "",
+        "DENTIST_NAME": dentist.get("name") or "Kein zahnärztlicher Notdienst gefunden",
+        "DENTIST_ADDRESS": dentist.get("address") or "Adresse nicht verfügbar",
+        "DENTIST_DISTANCE": dentist.get("distance_label") or "- km entfernt",
+        "DENTIST_PHONE": dentist.get("telephone") or "Keine Telefonnummer",
+        "DENTIST_TEL_HREF": dentist.get("telephone_href") or "#",
+        "DENTIST_ROUTE_HREF": dentist.get("route_href") or "#",
+        "DENTIST_EXTERNAL_HREF": dentist.get("external_href") or DENTIST_SERVICE_URL,
+        "DENTIST_LAT": dentist.get("latitude") or "",
+        "DENTIST_LON": dentist.get("longitude") or "",
+        "DENTIST_DATE": dentist.get("date_label") or "",
     }
-    for key, value in replacements.items():
-        html = html.replace(key, escape_html(value))
-    target.write_text(html, encoding="utf-8")
-    print(f"Gerendert: {target}")
 
 
 def get_current_pharmacy() -> dict[str, str]:
@@ -154,7 +97,7 @@ def get_current_pharmacy() -> dict[str, str]:
         pharmacy = fetch_current_pharmacy()
         write_pharmacy_cache(pharmacy)
         return pharmacy
-    except (HTTPError, URLError, TimeoutError, json.JSONDecodeError, RuntimeError) as exc:
+    except (ApplicationError, ValueError, RuntimeError) as exc:
         print(f"Apotheken API fehlgeschlagen: {exc}")
         fallback = read_pharmacy_cache(ignore_expiry=True)
         if fallback:
@@ -173,7 +116,7 @@ def get_current_doctor_practice() -> dict[str, str]:
         doctor = fetch_current_doctor_practice()
         write_doctor_cache(doctor)
         return doctor
-    except (HTTPError, URLError, TimeoutError, json.JSONDecodeError, RuntimeError) as exc:
+    except (ApplicationError, ValueError, RuntimeError) as exc:
         print(f"116117 API fehlgeschlagen: {exc}")
         fallback = read_doctor_cache(ignore_expiry=True)
         if fallback:
@@ -192,7 +135,7 @@ def get_current_dentist_service() -> dict[str, str]:
         dentist = fetch_current_dentist_service()
         write_dentist_cache(dentist)
         return dentist
-    except (HTTPError, URLError, TimeoutError, RuntimeError) as exc:
+    except (ApplicationError, ValueError, RuntimeError) as exc:
         print(f"Zahnarzt-Notdienst Scrape fehlgeschlagen: {exc}")
         fallback = read_dentist_cache(ignore_expiry=True)
         if fallback and fallback.get("cache_version") == CACHE_VERSION:
@@ -301,7 +244,7 @@ def write_dentist_cache(dentist: dict[str, str]) -> None:
 
 
 def fetch_current_pharmacy() -> dict[str, str]:
-    req = Request(
+    payload = get(Fetch(
         APOTHEKEN_API_URL,
         headers={
             "Accept": "application/json, text/javascript, */*; q=0.01",
@@ -310,15 +253,8 @@ def fetch_current_pharmacy() -> dict[str, str]:
             "Referer": "https://www.apotheken.de/",
             "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Safari/605.1.15",
         },
-    )
-    try:
-        with urlopen(req, timeout=20) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except URLError as exc:
-        if not isinstance(exc.reason, ssl.SSLCertVerificationError):
-            raise
-        with urlopen(req, timeout=20, context=ssl._create_unverified_context()) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+        timeout_seconds=20,
+    )).json()
     if not isinstance(payload, list):
         raise RuntimeError("Unexpected Apotheken response")
 
@@ -341,41 +277,32 @@ def fetch_current_pharmacy() -> dict[str, str]:
 
 
 def fetch_current_doctor_practice() -> dict[str, str]:
-    body = json.dumps({
-        "r": 900,
-        "locType": "LATLON",
-        "lat": 51.90605493505083,
-        "lon": 10.429078449719238,
-        "plz": None,
-        "osmId": None,
-        "osmType": None,
-        "filterSelections": [],
-        "locOrigin": "BROWSER_AUTO",
-        "searchTrigger": "INITIAL",
-        "viaDeeplink": False,
-    }).encode("utf-8")
-    req = Request(
+    payload = get(Fetch(
         DOCTOR_API_URL,
-        data=body,
         method="POST",
+        json_body={
+            "r": 900,
+            "locType": "LATLON",
+            "lat": 51.90605493505083,
+            "lon": 10.429078449719238,
+            "plz": None,
+            "osmId": None,
+            "osmType": None,
+            "filterSelections": [],
+            "locOrigin": "BROWSER_AUTO",
+            "searchTrigger": "INITIAL",
+            "viaDeeplink": False,
+        },
         headers={
             "Accept": "application/json, text/plain, */*",
             "Accept-Language": "de-DE,de;q=0.9,en;q=0.8",
             "Authorization": f"Basic {DOCTOR_AUTH_TOKEN}",
-            "Content-Type": "application/json",
             "Referer": "https://bereitschaftspraxen.116117.de/",
             "req-val": DOCTOR_REQ_VAL,
             "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Safari/605.1.15",
         },
-    )
-    try:
-        with urlopen(req, timeout=20) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except URLError as exc:
-        if not isinstance(exc.reason, ssl.SSLCertVerificationError):
-            raise
-        with urlopen(req, timeout=20, context=ssl._create_unverified_context()) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+        timeout_seconds=20,
+    )).json()
 
     practices = payload.get("arztPraxisDatas") if isinstance(payload, dict) else None
     if not isinstance(practices, list):
@@ -400,22 +327,15 @@ def fetch_current_doctor_practice() -> dict[str, str]:
 
 
 def fetch_current_dentist_service() -> dict[str, str]:
-    req = Request(
+    html = get(Fetch(
         DENTIST_SERVICE_URL,
         headers={
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             "Accept-Language": "de-DE,de;q=0.9,en;q=0.8",
             "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Safari/605.1.15",
         },
-    )
-    try:
-        with urlopen(req, timeout=20) as response:
-            html = response.read().decode("utf-8", errors="replace")
-    except URLError as exc:
-        if not isinstance(exc.reason, ssl.SSLCertVerificationError):
-            raise
-        with urlopen(req, timeout=20, context=ssl._create_unverified_context()) as response:
-            html = response.read().decode("utf-8", errors="replace")
+        timeout_seconds=20,
+    )).text
 
     entries = parse_dentist_entries(html)
     if not entries:
@@ -506,20 +426,14 @@ def format_dentist_date_label(start: datetime, end: datetime) -> str:
 
 def geocode_dentist_address(address: str) -> tuple[float | None, float | None]:
     query = normalize_dentist_address(address)
-    url = NOMINATIM_URL + "?" + urlencode({"q": query, "format": "json", "limit": "1", "countrycodes": "de"})
-    req = Request(url, headers={"User-Agent": "machmitgoslar-gs-crawler/080"})
     try:
-        with urlopen(req, timeout=10) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except URLError as exc:
-        if not isinstance(exc.reason, ssl.SSLCertVerificationError):
-            return None, None
-        try:
-            with urlopen(req, timeout=10, context=ssl._create_unverified_context()) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-        except (HTTPError, URLError, TimeoutError, json.JSONDecodeError):
-            return None, None
-    except (HTTPError, TimeoutError, json.JSONDecodeError):
+        payload = get(Fetch(
+            NOMINATIM_URL,
+            params={"q": query, "format": "json", "limit": "1", "countrycodes": "de"},
+            headers={"User-Agent": "machmitgoslar-gs-crawler/080"},
+            timeout_seconds=10,
+        )).json()
+    except (ApplicationError, ValueError):
         return None, None
     if not payload:
         return None, None
@@ -748,30 +662,25 @@ def fallback_dentist_service() -> dict[str, str]:
     }
 
 
-def escape_html(value: str) -> str:
-    return (
-        str(value)
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace('"', "&quot;")
-    )
+# Results as plain dict: they contain numbers too (cache_version), and Temporal decodes by these type hints
+@activity.defn
+def current_pharmacy() -> dict:
+    return get_current_pharmacy()
 
 
-def main() -> None:
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    pharmacy = get_current_pharmacy()
-    doctor = get_current_doctor_practice()
-    dentist = get_current_dentist_service()
-    write_json()
-    copy_card_image_file()
-    copy_ui_kit_files()
-    copy_index_file()
-    copy_city_file()
-    copy_safety_file()
-    write_medical_file(pharmacy, doctor, dentist)
-    print("Erfolgreich gespeichert:", entry["title"])
+@activity.defn
+def current_doctor_practice() -> dict:
+    return get_current_doctor_practice()
 
 
-if __name__ == "__main__":
-    main()
+@activity.defn
+def current_dentist_service() -> dict:
+    return get_current_dentist_service()
+
+
+@activity.defn
+def build_pages(services: list[dict]) -> Outputs:
+    pharmacy, doctor, dentist = services
+    card = CARD | {"published_at": datetime.now().strftime("%Y-%m-%dT%H:%M")}
+    medical = render_template(CRAWLER_ID, MEDICAL_HTML_FILE, text_values=medical_placeholders(pharmacy, doctor, dentist))
+    return Outputs(CRAWLER_ID, json_files={EXPORT_JSON_FILE: card}, text_files={MEDICAL_HTML_FILE: medical})

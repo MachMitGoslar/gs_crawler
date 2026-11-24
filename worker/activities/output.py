@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import time
+from datetime import datetime
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
 from pathlib import Path
@@ -53,6 +54,12 @@ def write_outputs(outputs: Outputs) -> list[str]:
     names = [*outputs.json_files, *outputs.text_files]
     activity.logger.info(f"{outputs.crawler_id}: {len(names)} Dateien geschrieben")
     return names
+
+
+@activity.defn
+def stamp(payload: dict) -> dict:
+    """A fixed card with the current time as published_at (workflow code must not read the clock itself)."""
+    return payload | {"published_at": datetime.now().strftime("%Y-%m-%dT%H:%M")}
 
 
 @dataclass

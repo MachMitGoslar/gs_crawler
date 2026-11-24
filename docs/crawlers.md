@@ -165,7 +165,7 @@ Beschreibung, Zeiten in UTC.
 ### 🏛️ Verwaltung & Service
 
 #### 056_serviceportal - Serviceportal
-- **Laufzeit:** Temporal-Worker `html`
+- **Laufzeit:** eigener Workflow (`crawlers/056_serviceportal/workflow.py`), Temporal-Worker `html`
 - **Cron:** `0 9 * * *` (täglich um 09:00 Uhr)
 - **Aufgabe:** Dienste des Goslarer Serviceportals
 - **Quelle:** https://service.goslar.de/home

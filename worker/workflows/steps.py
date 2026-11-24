@@ -25,7 +25,7 @@ with workflow.unsafe.imports_passed_through():
     from activities import (
         Assets, Check, Cleanup, Fetch, Outputs,
         check_outputs, cleanup_outputs, fetch_json as _fetch_json, fetch_text as _fetch_text,
-        publish_assets, write_outputs,
+        publish_assets, stamp as _stamp, write_outputs,
     )
     from workflows.base import CrawlerContext
 
@@ -66,6 +66,11 @@ async def fetch_text(request: Fetch, attempts: int | None = None) -> str:
 
 async def fetch_json(request: Fetch, attempts: int | None = None) -> Any:
     return await workflow.execute_activity(_fetch_json, request, **_fetch_options(attempts))
+
+
+async def stamp(card: dict) -> dict:
+    """Fixed card plus published_at = now."""
+    return await workflow.execute_activity(_stamp, card, **LOCAL)
 
 
 async def write(outputs: Outputs) -> list[str]:

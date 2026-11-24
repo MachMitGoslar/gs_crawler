@@ -4,19 +4,17 @@ import json
 from typing import Any
 from urllib.parse import quote
 
-from config import (
+from .config import (
     ALLOWED_BUNDESAPI_FILTERS,
     APP_BASE_PATH,
     DEFAULT_LOCATION,
-    DETAIL_HTML_TEMPLATE_PATH,
     FIXED_RADIUS_KM,
-    HTML_TEMPLATE_PATH,
     LANDKREIS_GOSLAR_LOCATION_TOKENS,
     LANDKREIS_GOSLAR_POSTAL_PREFIXES,
     OPEN_DATA_SOURCE_LABELS,
     SOURCE_CATEGORY_LABELS,
 )
-from api_clients import fetch_job_detail, fetch_jobs, fetch_studium
+from .api_clients import fetch_jobs, fetch_studium
 
 
 def app_path(path: str) -> str:
@@ -172,23 +170,6 @@ def build_location_label(job: dict[str, Any]) -> str:
     return " · ".join(parts)
 
 
-def render_html_page(location: str) -> str:
-    """Lädt die Übersichtsseite und setzt den Default-Ort ein."""
-    with open(HTML_TEMPLATE_PATH, encoding="utf-8") as html_file:
-        html = html_file.read()
-    return (
-        html
-        .replace("__DEFAULT_LOCATION__", json.dumps(location))
-        .replace("__APP_BASE_PATH__", json.dumps(APP_BASE_PATH))
-    )
-
-
-def render_detail_html_page() -> str:
-    """Lädt die HTML-Vorlage für die interne Detailseite."""
-    with open(DETAIL_HTML_TEMPLATE_PATH, encoding="utf-8") as html_file:
-        return html_file.read().replace("__APP_BASE_PATH__", json.dumps(APP_BASE_PATH))
-
-
 def build_jobs_payload(filters: dict[str, str]) -> dict[str, Any]:
     """Aggregiert alle aktiven Kategorien in einen API-Response für `/jobs`."""
     sources: list[dict[str, Any]] = []
@@ -336,38 +317,6 @@ def filter_jobs_to_landkreis_goslar(jobs: list[dict[str, Any]]) -> list[dict[str
     return filtered
 
 
-def build_bundesapi_job_detail_payload(refnr: str) -> dict[str, Any]:
-    """Baut den Detail-Response für die interne BundesAPI-Detailansicht."""
-    detail = fetch_job_detail(refnr)
-    entry_period = detail.get("eintrittszeitraum") or {}
-    published_at = detail.get("aktuelleVeroeffentlichungsdatum")
-    first_published_at = detail.get("datumErsteVeroeffentlichung")
-    application_period = detail.get("veroeffentlichungszeitraum")
-    logo_hash = detail.get("arbeitgeberKundennummerHash")
-    application_url = normalize_external_url(detail.get("externeUrl")) or build_ba_job_url(refnr)
-    location_parts = []
-    for place in detail.get("arbeitsorte") or []:
-        location_parts.append(" ".join([str(place.get("plz", "")).strip(), str(place.get("ort", "")).strip()]).strip())
-    return {
-        "id": refnr,
-        "title": detail.get("stellenangebotsTitel") or detail.get("beruf") or detail.get("studiengang") or detail.get("hauptberuf") or refnr,
-        "employer": detail.get("arbeitgeberName") or detail.get("arbeitgeber") or "",
-        "summary": detail.get("beruf") or detail.get("titel") or detail.get("studiengang") or detail.get("hauptberuf") or "",
-        "description_html": str(detail.get("stellenangebotsBeschreibung") or "Keine Detailbeschreibung vorhanden."),
-        "published_at": published_at,
-        "first_published_at": first_published_at,
-        "application_period": application_period,
-        "starts_at": normalize_entry_period(entry_period, published_at, first_published_at, application_period),
-        "employment_type": detail.get("stellenangebotsart"),
-        "contract_duration": detail.get("vertragsdauer"),
-        "compensation": detail.get("verguetungsangabe"),
-        "location": " · ".join([part for part in location_parts if part]),
-        "external_url": application_url,
-        "logo_url": app_path(f"/logo?source=bundesapi&hash={quote(str(logo_hash))}") if logo_hash else None,
-        "raw": detail,
-    }
-
-
 def normalize_entry_period(entry_period: Any, *published_values: Any) -> Any:
     """Gibt fuer Sofort-Beginne einen lesbaren Wert statt eines Datums zurueck."""
     if not isinstance(entry_period, dict):
@@ -400,26 +349,3 @@ def date_token(value: Any) -> str:
     return ""
 
 
-def first_query_value(query: dict[str, list[str]], key: str, default: str = "") -> str:
-    """Liest den ersten Query-Parameterwert aus einer parse_qs-Struktur."""
-    return query.get(key, [default])[0].strip()
-
-
-def parse_filter_params(query: dict[str, list[str]]) -> dict[str, str]:
-    """Normalisiert Query-Parameter in das interne Filtermodell der Anwendung."""
-    filters: dict[str, str] = {
-        "location": DEFAULT_LOCATION,
-        "wo": DEFAULT_LOCATION,
-        "umkreis": FIXED_RADIUS_KM,
-    }
-    for key in ALLOWED_BUNDESAPI_FILTERS - {"wo"}:
-        if key == "umkreis":
-            continue
-        value = first_query_value(query, key, "")
-        if value:
-            filters[key] = value
-    for key in ("categories", "sort"):
-        value = first_query_value(query, key, "")
-        if value:
-            filters[key] = value
-    return filters

@@ -25,6 +25,8 @@ class Fetch:
     secret_params: dict[str, str] = field(default_factory=dict)
     secret_headers: dict[str, str] = field(default_factory=dict)
     timeout_seconds: float = 30
+    method: str = "GET"
+    json_body: Any = None        # sent as JSON (POST APIs such as 116117)
 
 
 def _secret(env_name: str) -> str:
@@ -35,7 +37,8 @@ def _secret(env_name: str) -> str:
 
 
 def get(request: Fetch) -> requests.Response:
-    """GET with the error classification of all crawlers; usable directly inside a crawler's own activity."""
+    """HTTP request (GET by default) with the error classification of all crawlers and verified TLS;
+    usable directly inside a crawler's own activity."""
     secret_params = {name: _secret(env) for name, env in request.secret_params.items()}
     secret_headers = {name: _secret(env) for name, env in request.secret_headers.items()}
     params = request.params | secret_params
@@ -49,7 +52,8 @@ def get(request: Fetch) -> requests.Response:
         return text
 
     try:
-        response = requests.get(request.url, params=params, headers=headers, timeout=request.timeout_seconds)
+        response = requests.request(request.method, request.url, params=params, headers=headers,
+                                    json=request.json_body, timeout=request.timeout_seconds)
     except requests.RequestException as e:
         # Timeouts and connection errors: retried by Temporal
         raise ApplicationError(redact(f"{type(e).__name__}: {e}"), type="FetchFailed")
