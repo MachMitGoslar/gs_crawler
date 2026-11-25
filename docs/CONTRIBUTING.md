@@ -53,7 +53,7 @@ Format und Optionen (Selektoren, `sort`, `from_page`, `:scope`, `retry`): [crawl
 
 1. `crawlers/<id>/script.py` anlegen, dazu Vorlagen und Bilder, die es braucht.
 2. Ausgaben nach `os.environ["OUTPUT_DIR"]` schreiben (öffentlich unter `/crawler/<id>/`). Verfügbar sind
-   `requests`, `bs4`, `lxml`; im Worker `media` zusätzlich Pillow, imageio, numpy.
+   `requests`, `bs4`, `lxml`; im Worker `media` zusätzlich Pillow.
 3. Eintrag in `crawlers.yaml`: `schedule`, `expected_files` (`<id>/<datei>`), `runtime: temporal` und eine
    `worker`-Gruppe passend zum Risiko (siehe [HARDENING.md](HARDENING.md#temporal)). Optional `assets`,
    `env` und `secrets` (nur Namen; die Werte stehen in `.env`).
@@ -85,6 +85,8 @@ Vorlagen:
 | `004_zufaellig-nix-vor`, `046_bio_stadt_goslar` | HTML-Seiten aus Vorlagen mit `render_template` (JSON sicher eingebettet, Text escaped) |
 | `080_bereitschaftsdienste` | mehrere Quellen, je eine Activity mit eigenem Cache als Rückfall |
 | `072_karriere` | Daten > 2 MB: Abrufen bis Schreiben in einer Activity, nur `finish` als gemeinsamer Schritt |
+| `032_webcams_goslar`, `047_bodenwasser` | Bilder laden, dekodieren und als GIF schreiben (`write_binary`) in einer Activity; Bilder nie durch die History |
+| `033_goslar24-7` | Zustand über Läufe hinweg (SQLite in `DATA_ROOT`, Volume nur im Worker `media`): aufnehmen → rendern |
 Der Workflow bekommt einen `CrawlerContext` (ID, erwartete Dateien, Assets, Secret-Namen) aus `crawlers.yaml`.
 Daten zwischen den Schritten laufen durch die Temporal-History (max. 2 MB); große Rohdaten daher in einer
 eigenen Activity laden und reduzieren (`activities.http.get`).

@@ -21,7 +21,7 @@ WORKFLOW_RUNNER = SandboxedWorkflowRunner(
     restrictions=SandboxRestrictions.default.with_passthrough_modules(
         "activities", "engine", "runtime",
         "requests", "urllib3", "certifi", "charset_normalizer", "idna",
-        "bs4", "soupsieve", "lxml", "yaml", "croniter", "dateutil", "PIL", "imageio", "numpy",
+        "bs4", "soupsieve", "lxml", "yaml", "croniter", "dateutil", "PIL",
     )
 )
 

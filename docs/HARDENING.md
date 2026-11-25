@@ -185,9 +185,9 @@ als Kopie unter `/crawler/060_defi_kataster/`), `070_wochenmarkt` unter `/crawle
 | Worker | Crawler | Warum getrennt |
 |---|---|---|
 | `generic` | alle Config-Crawler (`crawlers/<id>/config.yaml`) | Keine eigene Logik, nur deklarative Selektoren, nur JSON |
-| `data` | 001, 014, 027, 045, 073 | Eigener Code, aber nur JSON/XML-Ausgabe |
+| `data` | 001, 014, 027, 040, 045, 073 | Eigener Code, aber nur JSON/XML-Ausgabe |
 | `html` | 004, 046, 056, 060, 072, 080 | Schreiben HTML/JS ins Docroot: kompromittiert wäre das Stored XSS auf der Domain |
-| `media` | 032, 033, 040, 047 (035 pausiert) | Dekodieren fremde Bilder (Pillow, imageio); eigenes Image, nur hier liegen die Decoder |
+| `media` | 032, 033, 047 (035 pausiert) | Dekodieren fremde Bilder (Pillow); eigenes Image, nur hier liegt der Decoder |
 | `freiwilligen` | 042 | Einziger mit `FREIWILLIGEN_AGENTUR_API_KEY` |
 | `wochenmarkt` | 070 | Einziger mit `WOCHENMARKT_CLIENT_ID`/`_SECRET` |
 | `health_worker` | – | Liest alle Ausgaben nur lesend, kein Secret |

@@ -123,7 +123,7 @@ crawlers:
       - "040_hp/040_hp.json"
     implementation: custom
     runtime: temporal
-    worker: media
+    worker: data
 
   # === EVENTS ===
 
@@ -558,8 +558,6 @@ crawlers:
     implementation: custom
     runtime: temporal
     worker: media
-    env:
-      DB_PATH: "{data_root}/webcam_images.db"   # SQLite in the volume gs_033_data
 
   - id: "056_serviceportal"
     name: "Serviceportal Goslar"

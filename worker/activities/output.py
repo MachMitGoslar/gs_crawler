@@ -37,6 +37,11 @@ def _write_atomic(path: Path, data: bytes) -> None:
     os.replace(tmp, path)   # readers never see a half-written file
 
 
+def write_binary(crawler_id: str, filename: str, data: bytes) -> None:
+    """Binary output (GIF, PNG) written inside a crawler's own activity: images never go through the history."""
+    _write_atomic(_target(crawler_id, filename), data)
+
+
 @dataclass
 class Outputs:
     crawler_id: str

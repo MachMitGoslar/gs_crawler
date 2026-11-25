@@ -1,4 +1,3 @@
-# Bild-Decoder nur im media-Worker (032, 033, 040, 047, 035); aktuell halten, sie verarbeiten fremde Bilder
+# Bild-Decoder nur im media-Worker (032, 033, 047); aktuell halten, er verarbeitet fremde Bilder
+# 035 (pausiert) braucht zusätzlich matplotlib, bevor es wieder aktiviert wird
 pillow==13.0.0
-imageio==2.38.1
-numpy==2.5.4

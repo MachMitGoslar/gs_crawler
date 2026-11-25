@@ -195,6 +195,11 @@ services:
         bind:
           create_host_path: false
       - type: bind
+        source: ./httpdocs/crawler/040_hp
+        target: /app/output/040_hp
+        bind:
+          create_host_path: false
+      - type: bind
         source: ./httpdocs/crawler/045_naturgefahren
         target: /app/output/045_naturgefahren
         bind:
@@ -303,11 +308,6 @@ services:
         bind:
           create_host_path: false
       - gs_033_data:/data
-      - type: bind
-        source: ./httpdocs/crawler/040_hp
-        target: /app/output/040_hp
-        bind:
-          create_host_path: false
       - type: bind
         source: ./httpdocs/crawler/047_bodenwasser
         target: /app/output/047_bodenwasser
