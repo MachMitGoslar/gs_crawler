@@ -206,10 +206,15 @@ Crawler. Die Gruppen stehen in `crawlers.yaml` (`settings.temporal_workers`, pro
 ### Secrets
 
 - Jeder Worker bekommt nur seine eigenen Secrets einzeln, nicht die ganze `.env`.
-- Im Workflow-Input stehen nur die **Namen** der Secrets; die Werte liest die Activity aus der Umgebung des Workers.
-  Sie landen dadurch nicht in der Temporal-History (Postgres) und nicht in der UI.
-- Ausgaben der Crawler-Skripte werden geschwärzt (`***`), bevor sie geloggt oder in eine Fehlermeldung übernommen
-  werden (042 schickt seinen Key als Query-Parameter, Tracebacks enthalten die URL).
+- Im Workflow stehen nur die **Namen** der Secrets (`Fetch(secret_params=…, secret_form=…)`); die Werte liest
+  die gemeinsame HTTP-Activity aus der Umgebung des Workers und schwärzt sie (`***`) in jeder Fehlermeldung
+  (042 schickt seinen Key als Query-Parameter, Fehlermeldungen von requests enthalten die URL). Werte landen so
+  nicht in der Temporal-History (Postgres) und nicht in der UI.
+- Abgeleitete Geheimnisse wie das OAuth-Token von 070 verlassen die Activity nicht, in der sie entstehen:
+  Token holen und damit abrufen ist ein Schritt.
+- Alle Abrufe laufen mit Zertifikatsprüfung; die früheren Rückfälle ohne TLS-Prüfung (072, 080) sind entfernt.
+- Text aus Quellen, den Dritte pflegen (Händler, Arbeitgeber, Vereine), wird escaped, bevor er in HTML landet
+  (`render_template`, 070-Detailtexte); SVG-Logos von Arbeitgebern werden nicht übernommen (072).
 
 ### Überwachung
 

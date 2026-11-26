@@ -27,10 +27,12 @@ class Fetch:
     timeout_seconds: float = 30
     method: str = "GET"
     json_body: Any = None        # sent as JSON (POST APIs such as 116117)
+    form_body: dict[str, str] = field(default_factory=dict)     # sent form-encoded (OAuth token requests)
+    secret_form: dict[str, str] = field(default_factory=dict)   # form fields whose value is a secret (env name)
 
 
 def _secret(env_name: str) -> str:
-    value = os.getenv(env_name)
+    value = (os.getenv(env_name) or "").strip()
     if not value:
         raise ApplicationError(f"Secret fehlt im Worker: {env_name}", type="SecretMissing", non_retryable=True)
     return value
@@ -41,9 +43,11 @@ def get(request: Fetch) -> requests.Response:
     usable directly inside a crawler's own activity."""
     secret_params = {name: _secret(env) for name, env in request.secret_params.items()}
     secret_headers = {name: _secret(env) for name, env in request.secret_headers.items()}
+    secret_form = {name: _secret(env) for name, env in request.secret_form.items()}
     params = request.params | secret_params
     headers = {"User-Agent": USER_AGENT} | request.headers | secret_headers
-    secrets = [*secret_params.values(), *secret_headers.values()]
+    form = (request.form_body | secret_form) or None
+    secrets = [*secret_params.values(), *secret_headers.values(), *secret_form.values()]
 
     def redact(text: str) -> str:
         # requests puts the full URL (with secret query parameters) into its error messages
@@ -53,7 +57,7 @@ def get(request: Fetch) -> requests.Response:
 
     try:
         response = requests.request(request.method, request.url, params=params, headers=headers,
-                                    json=request.json_body, timeout=request.timeout_seconds)
+                                    json=request.json_body, data=form, timeout=request.timeout_seconds)
     except requests.RequestException as e:
         # Timeouts and connection errors: retried by Temporal
         raise ApplicationError(redact(f"{type(e).__name__}: {e}"), type="FetchFailed")

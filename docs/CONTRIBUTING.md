@@ -87,6 +87,8 @@ Vorlagen:
 | `072_karriere` | Daten > 2 MB: Abrufen bis Schreiben in einer Activity, nur `finish` als gemeinsamer Schritt |
 | `032_webcams_goslar`, `047_bodenwasser` | Bilder laden, dekodieren und als GIF schreiben (`write_binary`) in einer Activity; Bilder nie durch die History |
 | `033_goslar24-7` | Zustand über Läufe hinweg (SQLite in `DATA_ROOT`, Volume nur im Worker `media`): aufnehmen → rendern |
+| `042_freiwilligen` | API-Key nur per Name: `Fetch(secret_params={"accessKey": "FREIWILLIGEN_AGENTUR_API_KEY"})` |
+| `070_wochenmarkt` | OAuth: Token und Abruf in einer Activity (`secret_form`), Fallback-Card bei Ausfall, Lauf trotzdem rot |
 Der Workflow bekommt einen `CrawlerContext` (ID, erwartete Dateien, Assets, Secret-Namen) aus `crawlers.yaml`.
 Daten zwischen den Schritten laufen durch die Temporal-History (max. 2 MB); große Rohdaten daher in einer
 eigenen Activity laden und reduzieren (`activities.http.get`).

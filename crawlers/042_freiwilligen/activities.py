@@ -1,21 +1,21 @@
-import json
-import os
+"""Freiwilligenagentur Goslar: aktive Angebote aus Freinet als Card, Liste und HTML-Seiten."""
 import random
 import re
-import shutil
-import sys
 from datetime import datetime
 from html import unescape
-from pathlib import Path
 
-import requests
 from bs4 import BeautifulSoup
+from temporalio import activity
+from temporalio.exceptions import ApplicationError
 
+from activities import Outputs, render_template
+
+CRAWLER_ID = "042_freiwilligen"
 PORTAL_ID = "114"
 AGENCY_ID = "25"
-ACCESS_KEY = os.environ["FREIWILLIGEN_AGENTUR_API_KEY"].strip()
-
 MATCHING_URL = "https://www.freinet-online.de/query/api/portal/v1/MatchingServiceEndpoint.php"
+# The API key goes as query parameter accessKey; the workflow only names the variable (see workflow.py)
+API_KEY_ENV = "FREIWILLIGEN_AGENTUR_API_KEY"
 DETAIL_URL_TEMPLATE = (
     "https://www.freinet-online.de/query/iframe/print.php"
     f"?agid={AGENCY_ID}&styleid=2&frametyp=2&do=go&submit=Suchen&hideund=1&detail={{angebot_id}}"
@@ -23,11 +23,8 @@ DETAIL_URL_TEMPLATE = (
 INDEX_HTML_FILE = "042_freiwilligenagentur_index.html"
 DETAIL_HTML_FILE = "042_freiwilligenagentur_detail.html"
 INDEX_HTML_URL = f"https://crawler.goslar.app/crawler/042_freiwilligen/{INDEX_HTML_FILE}"
-# OUTPUT_DIR/UI_KIT_DIR setzt der Temporal-Worker; im alten Container bleiben die bisherigen Pfade
-OUTPUT_DIR = Path(os.environ.get("OUTPUT_DIR", "output"))
-SCRIPT_DIR = Path(__file__).resolve().parent
-UI_KIT_DIR = Path(os.environ.get("UI_KIT_DIR", SCRIPT_DIR / "ui-kit"))
-EXPORT_UI_KIT_FILES = ["goslar-ui.css", "goslar-ui.js"]
+CARD_FILE = "042-freiwilligenagentur.json"
+ALLE_FILE = "042-freiwilligenagentur-alle.json"
 
 
 def get_tag_text(node, tag_name):
@@ -113,20 +110,6 @@ def build_offer_entry(offer, fallback_timestamp):
     }
 
 
-def fetch_offers():
-    response = requests.get(
-        MATCHING_URL,
-        params={
-            "portalId": PORTAL_ID,
-            "accessKey": ACCESS_KEY,
-            "limit": 10000,
-        },
-        timeout=60,
-    )
-    response.raise_for_status()
-    return response.text
-
-
 def parse_offers(xml_text):
     now_iso = datetime.now().strftime("%Y-%m-%dT%H:%M")
     soup = BeautifulSoup(xml_text, "xml")
@@ -160,75 +143,20 @@ def build_card(offer_count, published_at):
     }
 
 
-def write_json(filename, payload):
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    path = OUTPUT_DIR / filename
-    with open(path, "w", encoding="utf-8") as handle:
-        json.dump(payload, handle, ensure_ascii=False, indent=2)
-    print(f"Written: {path}")
-
-
-def json_for_script(data):
-    return (
-        json.dumps(data, ensure_ascii=False)
-        .replace("<", "\\u003c")
-        .replace(">", "\\u003e")
-        .replace("&", "\\u0026")
-        .replace("\u2028", "\\u2028")
-        .replace("\u2029", "\\u2029")
-    )
-
-
-def write_html(offers):
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    html = (SCRIPT_DIR / INDEX_HTML_FILE).read_text(encoding="utf-8")
-    html = html.replace("__OFFERS_JSON__", json_for_script(offers))
-    target = OUTPUT_DIR / INDEX_HTML_FILE
-    target.write_text(html, encoding="utf-8")
-    print(f"Written: {target}")
-
-
-def write_detail_html(offers):
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    html = (SCRIPT_DIR / DETAIL_HTML_FILE).read_text(encoding="utf-8")
-    html = html.replace("__OFFERS_JSON__", json_for_script(offers))
-    target = OUTPUT_DIR / DETAIL_HTML_FILE
-    target.write_text(html, encoding="utf-8")
-    print(f"Written: {target}")
-
-
-def copy_ui_kit():
-    target_dir = OUTPUT_DIR / "ui-kit"
-    target_dir.mkdir(parents=True, exist_ok=True)
-    for filename in EXPORT_UI_KIT_FILES:
-        target = target_dir / filename
-        shutil.copyfile(UI_KIT_DIR / filename, target)
-        print(f"Copied: {target}")
-
-
-def main():
-    if not ACCESS_KEY:
-        print("FREIWILLIGEN_AGENTUR_API_KEY is empty. Aborting before calling Freinet.", file=sys.stderr)
-        sys.exit(1)
-
-    xml_text = fetch_offers()
+@activity.defn
+def build_offers(xml_text: str) -> Outputs:
     offers, offer_ids = parse_offers(xml_text)
-
     if not offer_ids:
-        print("Freinet returned no offer IDs. Aborting without overwriting output files.", file=sys.stderr)
-        sys.exit(1)
+        # Retried, then red without overwriting the previous files
+        raise ApplicationError("Freinet lieferte keine Angebote", type="NoEntries")
 
     featured_offer = random.choice(offers)
     ordered_index = [featured_offer] + [offer for offer in offers if offer["id"] != featured_offer["id"]]
-    latest_published_at = max((offer["published_at"] for offer in offers), default=datetime.now().strftime("%Y-%m-%dT%H:%M"))
-
-    write_json("042-freiwilligenagentur.json", build_card(len(offers), latest_published_at))
-    write_json("042-freiwilligenagentur-alle.json", ordered_index)
-    write_html(ordered_index)
-    write_detail_html(ordered_index)
-    copy_ui_kit()
-
-    print(f"Fetched {len(offers)} active Freinet offers.")
-
-if __name__ == "__main__":
-    main()
+    latest_published_at = max(offer["published_at"] for offer in offers)
+    activity.logger.info(f"{len(offers)} aktive Freinet-Angebote")
+    return Outputs(
+        CRAWLER_ID,
+        json_files={CARD_FILE: build_card(len(offers), latest_published_at), ALLE_FILE: ordered_index},
+        text_files={name: render_template(CRAWLER_ID, name, {"OFFERS_JSON": ordered_index})
+                    for name in (INDEX_HTML_FILE, DETAIL_HTML_FILE)},
+    )
