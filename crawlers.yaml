@@ -488,7 +488,7 @@ crawlers:
     name: "VHS Kinderuni"
     category: education
     type: "Education Portal"
-    source: "https://www.vhs-goslar.de/"
+    source: "https://www.vhs-goslar.de/kurse/junge-vhs"
     schedule: "0 9 * * *"
     schedule_human: "Täglich 09:00"
     expected_files:

@@ -1,31 +1,34 @@
-# VHS Goslar Kinderuni - Children's University Courses
+# VHS Goslar - junge vhs: Kurse für Kinder und Jugendliche (inkl. vhs.Kinderuni)
 id: "052_vhs_kinderuni"
 name: "VHS Kinderuni"
 
-url: "https://www.vhs-goslar.de/programm/junge-vhs-kurse-fuer-kinder-und-jugendliche/kategorie/Junge+vhs+-+Kurse+fuer+Kinder+und+Jugendliche/41"
+url: "https://www.vhs-goslar.de/kurse/junge-vhs"
 base_url: "https://www.vhs-goslar.de"
 
 schedule: "0 9 * * *"
 run_on_start: true
 
 selectors:
-  container: "div.kw-kursuebersicht div.kw-table-row"
+  container: "table.kw-kursuebersicht-table tr.kw-table-row"
 
   title:
-    selector: "div.col-sm-4"
+    selector: "td[id$='-titel'] a"
     attribute: "text"
 
   description:
-    selector: ""
+    # "So. 29.11.2026, 11.00 Uhr" -> nur das Datum
+    selector: "td[id$='-beginn']"
+    attribute: "text"
+    regex: "(\\d{2}\\.\\d{2}\\.\\d{4})"
+    prefix: "Kursbeginn: "
     default: ""
 
   call_to_action_url:
-    selector: "a"
+    selector: "td[id$='-titel'] a"
     attribute: "href"
     prefix: "https://www.vhs-goslar.de"
 
   image_url:
-    selector: ""
     default: null
 
 output:
@@ -43,4 +46,4 @@ selection:
   strategy: "random"
 
 post_process:
-  single_description_template: "{title} {description}"
+  single_description_template: "{title} – {description}"
