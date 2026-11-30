@@ -32,7 +32,8 @@ In `crawlers.yaml`:
 ```
 
 - **Config-Crawler** (`implementation: config`) laufen im Worker `generic` als `GenericScraperWorkflow`
-  (`scrape_config` → `scrape_page` → `save_output`). Retries optional per `retry:` in der Config-YAML.
+  (`read_config` → `fetch_text` → `parse_page` → `write_outputs`). Retries optional per `retry:` in der Config-YAML;
+  das Schema der YAML steht in `worker/engine/models.py`.
 - **Eigene Crawler** laufen unverändert als `ScriptCrawlerWorkflow`: die Activity startet
   `crawlers/<id>/script.py` in einem eigenen Prozess mit minimaler Umgebung (`OUTPUT_DIR`, `UI_KIT_DIR`,
   eigene Secrets) und prüft danach, ob die `expected_files` neu geschrieben wurden. Optionen pro Crawler

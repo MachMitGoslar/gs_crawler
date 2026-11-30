@@ -48,6 +48,8 @@ Testausgaben landen in `test_output/<id>/`.
 ```
 
 Format und Optionen (Selektoren, `sort`, `from_page`, `:scope`, `retry`): [crawler-config.md](crawler-config.md).
+Das Schema steht in `worker/engine/models.py`; unbekannte Schlüssel und falsche Werte lehnt schon
+`python3 scripts/test-crawler.py <id>` ab.
 
 ### Skript-Crawler (für alles andere)
 
@@ -90,6 +92,9 @@ Vorlagen:
 | `042_freiwilligen` | API-Key nur per Name: `Fetch(secret_params={"accessKey": "FREIWILLIGEN_AGENTUR_API_KEY"})` |
 | `070_wochenmarkt` | OAuth: Token und Abruf in einer Activity (`secret_form`), Fallback-Card bei Ausfall, Lauf trotzdem rot |
 Der Workflow bekommt einen `CrawlerContext` (ID, erwartete Dateien, Assets, Secret-Namen) aus `crawlers.yaml`.
+Zwischen den Schritten gehen Dataclasses oder Pydantic-Modelle mit festen Typen (Worker und Tests nutzen
+`pydantic_data_converter`). Eine eigene Activity darf nicht heißen wie eine gemeinsame (`fetch_text`,
+`write_outputs`, …); der Worker bricht sonst beim Start mit dem Namen des Crawlers ab.
 Daten zwischen den Schritten laufen durch die Temporal-History (max. 2 MB); große Rohdaten daher in einer
 eigenen Activity laden und reduzieren (`activities.http.get`).
 Workflow-Code läuft in Temporals Sandbox und muss deterministisch sein: kein Netzwerk, keine Dateien, kein

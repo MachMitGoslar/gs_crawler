@@ -1,58 +1,34 @@
 """
-Config loader for generic scraper.
-Handles YAML config parsing.
+Config loader for the generic scraper: reads a config YAML and validates it against engine/models.py.
 """
-import os
+from typing import Any, Dict
+
 import yaml
-from pathlib import Path
-from typing import Dict, Any, Optional
+from pydantic import ValidationError
+
+from .models import CrawlerConfig
 
 
-CONFIG_DIR = os.environ.get('CONFIG_DIR', '/app/configs')
+class InvalidConfig(ValueError):
+    pass
+
+
+def load_model(config_path: str) -> CrawlerConfig:
+    """The validated config; unknown keys, wrong values and missing fields name the place in the file."""
+    with open(config_path, 'r', encoding='utf-8') as f:
+        raw = yaml.safe_load(f)
+    try:
+        return CrawlerConfig.model_validate(raw)
+    except ValidationError as e:
+        problems = "; ".join(
+            f"{'.'.join(str(p) for p in err['loc']) or '(Datei)'}: {err['msg']}" for err in e.errors()
+        )
+        raise InvalidConfig(f"{config_path}: {problems}") from None
 
 
 def load_config(config_path: str) -> Dict[str, Any]:
-    """Load and validate a crawler config file."""
-    with open(config_path, 'r', encoding='utf-8') as f:
-        config = yaml.safe_load(f)
-
-    # Validate required fields
-    required = ['id', 'url', 'selectors', 'output']
-    for field in required:
-        if field not in config:
-            raise ValueError(f"Missing required field '{field}' in {config_path}")
-
-    # Set defaults
-    config.setdefault('name', config['id'])
-    config.setdefault('base_url', config['url'])
-    config.setdefault('schedule', '0 9 * * *')  # Default: daily at 9am
-    config.setdefault('run_on_start', True)
-    config.setdefault('type', 'simple')
-    config.setdefault('selection', {'strategy': 'random'})
-    config.setdefault('post_process', {})
-
-    return config
-
-
-def load_all_configs() -> Dict[str, Dict[str, Any]]:
-    """Load all config files from CONFIG_DIR."""
-    configs = {}
-    config_dir = Path(CONFIG_DIR)
-
-    if not config_dir.exists():
-        print(f"Warning: Config directory {CONFIG_DIR} does not exist")
-        return configs
-
-    for config_file in config_dir.glob('*.yaml'):
-        try:
-            config = load_config(str(config_file))
-            configs[config['id']] = config
-            configs[config['id']]['_path'] = str(config_file)
-            print(f"Loaded config: {config['id']} from {config_file.name}")
-        except Exception as e:
-            print(f"Error loading {config_file}: {e}")
-
-    return configs
+    """The validated config as the plain dict the scraper engine works with."""
+    return load_model(config_path).engine_dict()
 
 
 def get_selector_config(selectors: Dict, field: str) -> Dict[str, Any]:

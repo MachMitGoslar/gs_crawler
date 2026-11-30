@@ -16,3 +16,4 @@ PyYAML==6.0.3
 pytz==2025.2
 croniter==6.2.4
 python-dateutil==4.0.0
+pydantic==2.14.4

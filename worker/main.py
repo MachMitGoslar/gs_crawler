@@ -5,6 +5,7 @@ import logging
 import os
 import sys
 from temporalio.client import Client
+from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.worker import Worker
 
 from workflows import WORKFLOW_RUNNER, has_code, scheduled_run
@@ -44,7 +45,7 @@ async def main() -> None:
         sys.exit(f"Keine aktiven Crawler in Gruppe '{group}'")
 
     logging.info(f"Connecting to temporal instance at {address}")
-    client = await Client.connect(address, namespace=namespace)
+    client = await Client.connect(address, namespace=namespace, data_converter=pydantic_data_converter)
 
     # Schedules follow crawlers.yaml on every start: create, update, pause/resume, delete
     await remove_stale_schedules(client, registry)
@@ -77,7 +78,7 @@ async def main() -> None:
 
 async def run_health_worker(address: str, namespace: str) -> None:
     """The health group runs no crawler: it only checks all outputs (mounted read-only) on its own schedule."""
-    client = await Client.connect(address, namespace=namespace)
+    client = await Client.connect(address, namespace=namespace, data_converter=pydantic_data_converter)
     await ensure_health_schedule(client, HealthCheckWorkflow, HEALTH_SCHEDULE_ID, HEALTH_TASK_QUEUE, HEALTH_CRON)
     worker = Worker(
         client,

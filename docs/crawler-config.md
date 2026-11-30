@@ -2,6 +2,10 @@
 
 This document describes the YAML configuration schema for generic crawlers.
 
+The schema is code: `worker/engine/models.py`. Unknown keys and invalid values (`strategy: newest`, a broken
+`regex`, `type: nested` without `items`) are refused when the config is loaded, with the place in the file:
+in `python3 scripts/test-crawler.py <id>`, and in production as a red run with `InvalidConfig`.
+
 ## Basic Structure
 
 ```yaml
@@ -17,16 +21,16 @@ base_url: "https://example.com" # Optional: for relative URL resolution
 # On Temporal (`runtime: temporal` in crawlers.yaml) the schedule in crawlers.yaml applies;
 # keep both equal, the worker logs a warning if they differ.
 schedule: "0 * * * *"           # Hourly
-run_on_start: true              # Execute immediately on container start (Neccassary if container crashes to execute on restart)
-                                # Temporal: run once when the schedule is first created
+run_on_start: true              # Run once when the schedule is first created (default true)
 
-# Retries (optional, Temporal only; read when the worker starts)
+# Retries (optional; read on every run)
 retry:
   max_attempts: 3               # Default 3; retried: timeouts, connection errors, 5xx, 408/425/429, 0 entries
   initial_interval: 5s          # Default 5s, doubles per attempt (s, m, h or plain seconds)
   timeout: 60s                  # Default 60s per attempt
-# Not retried, the run turns red at once: other 4xx, unreadable config, parse errors
-# 0 entries is retried (some sites briefly serve a page without the list) and red after the last attempt
+# Not retried, the run turns red at once: other 4xx, invalid config, parse errors
+# 0 entries: the page is fetched again (some sites briefly serve a page without the list), red after the last attempt
+# A run is read config → fetch → parse → write, each a step of its own in the Temporal UI
 
 # Selectors - CSS selectors for data extraction
 selectors:
@@ -71,17 +75,9 @@ output:
 selection:
   strategy: "first"             # first, random, latest
 
-# Post-processing
+# Post-processing of the single card
 post_process:
-  # Modify description for single output
-  single_description_prefix: ""  # e.g., "{count} Angebote, z. B.\n\n"
-
-  # Date parsing (optional)
-  date_format: "%d.%m.%Y"       # German date format
-  date_selector: "span.date"
-
-  # URL handling
-  resolve_relative_urls: true   # Resolve relative URLs using base_url
+  single_description_template: "{count} Angebote, z. B. {title}"   # placeholders {title}, {description}, {count}
 ```
 
 ## Field Selector Options
@@ -172,7 +168,7 @@ title:
 
 - `first`: Always pick the first item
 - `random`: Pick a random item from all scraped items
-- `latest`: Pick based on date (requires date_selector)
+- `latest`: Pick the newest `published_at` (requires `selectors.published_at`)
 
 ## Examples
 

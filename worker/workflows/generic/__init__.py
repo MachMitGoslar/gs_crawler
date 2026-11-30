@@ -1,8 +1,7 @@
-from .activities import ScrapeResult, save_output, scrape_config, scrape_page
+from .activities import ParsedPage, parse_page, read_config
 from .config import load_generic_input
-from .workflow import GenericScraperInput, GenericScraperWorkflow, RetrySettings
+from .workflow import GenericScraperInput, GenericScraperWorkflow
 
 __all__ = [
-    "GenericScraperInput", "GenericScraperWorkflow", "RetrySettings", "ScrapeResult",
-    "load_generic_input", "save_output", "scrape_config", "scrape_page",
+    "GenericScraperInput", "GenericScraperWorkflow", "ParsedPage", "load_generic_input", "parse_page", "read_config",
 ]

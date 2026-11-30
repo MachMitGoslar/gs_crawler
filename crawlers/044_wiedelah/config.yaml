@@ -14,7 +14,7 @@ selectors:
   published_at:
     selector: "span.tie-date"
     attribute: "text"
-    # Date becomes the title in this case
+    date_format: "%d.%m.%Y"
 
   description:
     selector: "div.entry p"
@@ -33,13 +33,6 @@ selectors:
     selector: "h2.post-box-title a"
     attribute: "text"
     #fallback: "Wiedelah"
-
-post_process:
-
-  # Date parsing (optional)
-  date_format: "%d.%m.%Y"       # German date format
-  date_selector: "span.tie-date"
-  date_output_format: "%Y-%m-%dT%H:%M:%S"
 
 output:
   single:

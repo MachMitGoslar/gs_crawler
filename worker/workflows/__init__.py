@@ -8,7 +8,8 @@ from runtime import crawler_import
 from runtime.paths import crawlers_root
 from runtime.registry import RegistryCrawler
 from workflows.base import CrawlerContext, CrawlerEntry, ScheduledRun
-from workflows.generic import GenericScraperWorkflow, load_generic_input, save_output, scrape_config, scrape_page
+from activities import fetch_text, write_outputs
+from workflows.generic import GenericScraperWorkflow, load_generic_input, parse_page, read_config
 from workflows.script import ScriptCrawlerWorkflow, ScriptInput, run_script
 
 # crawlers/<id>/workflow.py is imported as crawlers.c_<id> (see runtime/crawler_import.py)
@@ -22,18 +23,36 @@ WORKFLOW_RUNNER = SandboxedWorkflowRunner(
         "activities", "engine", "runtime",
         "requests", "urllib3", "certifi", "charset_normalizer", "idna",
         "bs4", "soupsieve", "lxml", "yaml", "croniter", "dateutil", "PIL",
+        "pydantic", "pydantic_core", "annotated_types", "typing_inspection",
     )
 )
 
 GENERIC: CrawlerEntry = {
     "workflow_class": GenericScraperWorkflow,
-    "activities": [scrape_config, scrape_page, save_output],
+    "activities": [read_config, fetch_text, parse_page, write_outputs],
 }
 
 SCRIPT: CrawlerEntry = {
     "workflow_class": ScriptCrawlerWorkflow,
     "activities": [run_script],
 }
+
+
+def activity_name(fn) -> str:
+    return getattr(fn, "__temporal_activity_definition").name
+
+
+def merge_activities(owner: str, own: list, shared: list) -> list:
+    """Own activities plus the shared ones on one queue. Temporal refuses two activities of the same name at
+    worker start, which would stop the whole worker group; this names the crawler and the activity instead."""
+    names: dict[str, object] = {}
+    for fn in [*own, *shared]:
+        name = activity_name(fn)
+        if name in names and names[name] is not fn:
+            raise ValueError(f"{owner}: zwei Activities heißen '{name}'; die eigene umbenennen "
+                             f"(@activity.defn(name=...)), die gemeinsamen stehen in worker/activities/")
+        names[name] = fn
+    return list(names.values())
 
 
 def kind(crawler: RegistryCrawler) -> str | None:
@@ -56,7 +75,7 @@ def scheduled_run(crawler: RegistryCrawler) -> ScheduledRun:
         case "workflow":
             module = importlib.import_module(crawler_import.module_name(crawler.id))
             # Own activities plus the shared ones (fetch, write, cleanup, assets, check) on the same queue
-            activities = list(module.ACTIVITIES) + [a for a in SHARED_ACTIVITIES if a not in module.ACTIVITIES]
+            activities = merge_activities(crawler.id, list(module.ACTIVITIES), SHARED_ACTIVITIES)
             context = CrawlerContext(crawler.id, crawler.expected_files, crawler.assets, crawler.secrets)
             return {"entry": {"workflow_class": module.WORKFLOW, "activities": activities}, "args": [context], "run_on_start": True}
         case "script":

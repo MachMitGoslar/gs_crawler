@@ -49,24 +49,25 @@ def load_registry():
 WORKER_DIR = PROJECT_ROOT / "worker"
 WORKER_VENV = WORKER_DIR / ".venv-test"
 
-# Runs one crawler through the worker's activities, outside of Temporal: same code, environment,
+# Runs one crawler as in the worker (workflows on a local Temporal test server): same code, environment,
 # secret handling and output checks as in production.
 RUN_ACTIVITIES = """
 import asyncio, sys, uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from temporalio.testing import ActivityEnvironment, WorkflowEnvironment
+from temporalio.client import WorkflowFailureError
+from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.worker import Worker
 from runtime.registry import load_registry
 from workflows import WORKFLOW_RUNNER, kind, scheduled_run
-from workflows.generic import save_output, scrape_config, scrape_page
 crawler = next(c for c in load_registry() if c.id == sys.argv[1])
 run, env = scheduled_run(crawler), ActivityEnvironment()
 
 async def run_workflow():
-    # Own workflows run for real, in Temporal's sandbox, on a local test server
+    # Workflows (config crawlers and own ones) run for real, in Temporal's sandbox, on a local test server
     entry = run["entry"]
-    async with await WorkflowEnvironment.start_time_skipping() as wf_env:
+    async with await WorkflowEnvironment.start_time_skipping(data_converter=pydantic_data_converter) as wf_env:
         async with Worker(wf_env.client, task_queue="test", workflows=[entry["workflow_class"]],
                           activities=entry["activities"], activity_executor=ThreadPoolExecutor(4),
                           workflow_runner=WORKFLOW_RUNNER):
@@ -74,12 +75,15 @@ async def run_workflow():
                                                         id=f"test-{uuid.uuid4()}", task_queue="test",
                                                         execution_timeout=timedelta(minutes=5))
 
-if kind(crawler) == "config":
-    config = env.run(scrape_config, run["args"][0].config_path)
-    result = env.run(scrape_page, config)
-    print(env.run(save_output, result.entries, result.single_entry, config), "Einträge")
-elif kind(crawler) == "workflow":
-    print("Ergebnis:", asyncio.run(run_workflow()))
+if kind(crawler) in ("config", "workflow"):
+    try:
+        print("Ergebnis:", asyncio.run(run_workflow()))
+    except WorkflowFailureError as e:
+        # The innermost cause is the ApplicationError of the activity (type and message)
+        cause = e
+        while getattr(cause, "cause", None) is not None:
+            cause = cause.cause
+        sys.exit(str(cause))
 else:
     env.run(run["entry"]["activities"][0], *run["args"])
 """

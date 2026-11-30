@@ -31,6 +31,8 @@ selectors:
   published_at:
     selector: "p.tab-item-date"
     attribute: "text"
+    # German date format: "01. Januar 2025" (month names work regardless of the locale)
+    date_format: "%d. %B %Y"
 
 output:
   single:
@@ -42,8 +44,3 @@ output:
 
 selection:
   strategy: "first"
-
-post_process:
-  # German date format: "01. Januar 2025"
-  date_format: "%d. %B %Y"
-  date_locale: "de_DE"
