@@ -1,5 +1,6 @@
 """Which code runs a crawler, found by the files in crawlers/<id>/ (see crawlers/__init__.py)."""
 import importlib
+from enum import StrEnum
 
 from temporalio.worker.workflow_sandbox import SandboxedWorkflowRunner, SandboxRestrictions
 
@@ -55,11 +56,21 @@ def merge_activities(owner: str, own: list, shared: list) -> list:
     return list(names.values())
 
 
-def kind(crawler: RegistryCrawler) -> str | None:
+class Kind(StrEnum):
+    CONFIG = "config"
+    WORKFLOW = "workflow"
+    SCRIPT = "script"
+
+
+# The first of these files found in crawlers/<id>/ decides
+KIND_FILES = {Kind.CONFIG: "config.yaml", Kind.WORKFLOW: "workflow.py", Kind.SCRIPT: "script.py"}
+
+
+def kind(crawler: RegistryCrawler) -> Kind | None:
     folder = crawlers_root() / crawler.id
-    for name, filename in (("config", "config.yaml"), ("workflow", "workflow.py"), ("script", "script.py")):
+    for crawler_kind, filename in KIND_FILES.items():
         if (folder / filename).exists():
-            return name
+            return crawler_kind
     return None
 
 
@@ -69,16 +80,16 @@ def has_code(crawler: RegistryCrawler) -> bool:
 
 def scheduled_run(crawler: RegistryCrawler) -> ScheduledRun:
     match kind(crawler):
-        case "config":
+        case Kind.CONFIG:
             workflow_input, run_on_start = load_generic_input(crawler)
             return {"entry": GENERIC, "args": [workflow_input], "run_on_start": run_on_start}
-        case "workflow":
+        case Kind.WORKFLOW:
             module = importlib.import_module(crawler_import.module_name(crawler.id))
             # Own activities plus the shared ones (fetch, write, cleanup, assets, check) on the same queue
             activities = merge_activities(crawler.id, list(module.ACTIVITIES), SHARED_ACTIVITIES)
             context = CrawlerContext(crawler.id, crawler.expected_files, crawler.assets, crawler.secrets)
             return {"entry": {"workflow_class": module.WORKFLOW, "activities": activities}, "args": [context], "run_on_start": True}
-        case "script":
+        case Kind.SCRIPT:
             # Options (assets, env, secrets) come from crawlers.yaml
             script_input = ScriptInput(crawler.id, crawler.expected_files, crawler.assets, env=crawler.env, secrets=crawler.secrets)
             return {"entry": SCRIPT, "args": [script_input], "run_on_start": True}

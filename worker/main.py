@@ -4,26 +4,16 @@ from concurrent.futures import ThreadPoolExecutor
 import logging
 import os
 import sys
-from temporalio.client import Client
-from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.worker import Worker
 
 from workflows import WORKFLOW_RUNNER, has_code, scheduled_run
+from runtime.connection import connect, temporal_address
 from runtime.registry import load_registry
 from runtime.health import HEALTH_CRON, HEALTH_SCHEDULE_ID, HEALTH_TASK_QUEUE, HealthCheckWorkflow, find_stale_outputs
 from runtime.scheduler import ensure_health_schedule, ensure_schedule, remove_stale_schedules
 
 
-def temporal_address() -> str:
-    host = os.getenv("TEMPORAL_HOST", "localhost")
-    if ":" not in host:
-        host = f"{host}:{os.getenv('TEMPORAL_PORT', '7233')}"
-    return host
-
-
 async def main() -> None:
-    address = temporal_address()
-    namespace = os.getenv("TEMPORAL_NAMESPACE", "default")
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 
     # Each container runs one worker group from crawlers.yaml and only has the output folders of that group
@@ -32,7 +22,7 @@ async def main() -> None:
         sys.exit("WORKER_GROUP fehlt (Gruppe aus settings.temporal_workers in crawlers.yaml)")
 
     if group == "health":
-        await run_health_worker(address, namespace)
+        await run_health_worker()
         return
 
     registry = load_registry()
@@ -44,8 +34,8 @@ async def main() -> None:
     if not active:
         sys.exit(f"Keine aktiven Crawler in Gruppe '{group}'")
 
-    logging.info(f"Connecting to temporal instance at {address}")
-    client = await Client.connect(address, namespace=namespace, data_converter=pydantic_data_converter)
+    logging.info(f"Connecting to temporal instance at {temporal_address()}")
+    client = await connect()
 
     # Schedules follow crawlers.yaml on every start: create, update, pause/resume, delete
     await remove_stale_schedules(client, registry)
@@ -76,9 +66,9 @@ async def main() -> None:
     await asyncio.gather(*(w.run() for w in workers))
 
 
-async def run_health_worker(address: str, namespace: str) -> None:
+async def run_health_worker() -> None:
     """The health group runs no crawler: it only checks all outputs (mounted read-only) on its own schedule."""
-    client = await Client.connect(address, namespace=namespace, data_converter=pydantic_data_converter)
+    client = await connect()
     await ensure_health_schedule(client, HealthCheckWorkflow, HEALTH_SCHEDULE_ID, HEALTH_TASK_QUEUE, HEALTH_CRON)
     worker = Worker(
         client,

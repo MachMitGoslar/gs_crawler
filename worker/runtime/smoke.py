@@ -10,17 +10,14 @@ import os
 import sys
 import time
 
-from temporalio.client import Client
-
+from runtime.connection import connect
 from runtime.registry import load_registry
 
 TIMEOUT_SECONDS = int(os.getenv("SMOKE_TIMEOUT", "900"))
 
 
 async def main() -> int:
-    host = os.getenv("TEMPORAL_HOST", "localhost")
-    address = host if ":" in host else f"{host}:{os.getenv('TEMPORAL_PORT', '7233')}"
-    client = await Client.connect(address, namespace=os.getenv("TEMPORAL_NAMESPACE", "default"))
+    client = await connect()
     crawlers = [c for c in load_registry() if c.temporal and c.enabled]
 
     started = time.time()

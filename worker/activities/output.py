@@ -21,13 +21,25 @@ def crawler_dir(crawler_id: str) -> Path:
     return output_root() / crawler_id
 
 
-def _target(crawler_id: str, filename: str) -> Path:
-    """A file inside the crawler's own folder; anything leading outside of it is refused."""
-    base = crawler_dir(crawler_id).resolve()
+def _inside(folder: Path, crawler_id: str, filename: str) -> Path:
+    """A file inside the folder; anything leading outside of it (.., absolute paths, symlinks) is refused."""
+    base = folder.resolve()
     path = (base / filename).resolve()
     if base not in path.parents:
-        raise ApplicationError(f"{crawler_id}: '{filename}' liegt außerhalb des Ausgabeordners", type="InvalidPath", non_retryable=True)
+        raise ApplicationError(f"{crawler_id}: '{filename}' liegt außerhalb von {folder}", type="InvalidPath", non_retryable=True)
     return path
+
+
+def _target(crawler_id: str, filename: str) -> Path:
+    return _inside(crawler_dir(crawler_id), crawler_id, filename)
+
+
+def copy_asset(crawler_id: str, name: str) -> None:
+    """Copy a static file from crawlers/<id>/ into the output folder; both ends are checked on their own."""
+    source = _inside(crawlers_root() / crawler_id, crawler_id, name)
+    target = _target(crawler_id, name)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, target)
 
 
 def _write_atomic(path: Path, data: bytes) -> None:
@@ -97,11 +109,8 @@ class Assets:
 
 @activity.defn
 def publish_assets(assets: Assets) -> None:
-    source = crawlers_root() / assets.crawler_id
     for name in assets.files:
-        target = _target(assets.crawler_id, name)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source / name, target)
+        copy_asset(assets.crawler_id, name)
     if assets.ui_kit:
         ui_kit = Path(os.getenv("UI_KIT_DIR") or Path(__file__).resolve().parents[1] / "ui-kit")
         for name in UI_KIT_FILES:

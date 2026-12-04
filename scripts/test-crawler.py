@@ -60,7 +60,7 @@ from temporalio.client import WorkflowFailureError
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.worker import Worker
 from runtime.registry import load_registry
-from workflows import WORKFLOW_RUNNER, kind, scheduled_run
+from workflows import WORKFLOW_RUNNER, Kind, kind, scheduled_run
 crawler = next(c for c in load_registry() if c.id == sys.argv[1])
 run, env = scheduled_run(crawler), ActivityEnvironment()
 
@@ -75,7 +75,7 @@ async def run_workflow():
                                                         id=f"test-{uuid.uuid4()}", task_queue="test",
                                                         execution_timeout=timedelta(minutes=5))
 
-if kind(crawler) in ("config", "workflow"):
+if kind(crawler) in (Kind.CONFIG, Kind.WORKFLOW):
     try:
         print("Ergebnis:", asyncio.run(run_workflow()))
     except WorkflowFailureError as e:

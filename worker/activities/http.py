@@ -5,6 +5,7 @@ from typing import Any
 
 import requests
 from temporalio import activity
+from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.exceptions import ApplicationError
 
 USER_AGENT = "Mozilla/5.0 (compatible; GS-Crawler/1.0; +https://goslar.app)"
@@ -70,7 +71,10 @@ def get(request: Fetch) -> requests.Response:
     return response
 
 
-def _guard_size(request: Fetch, size: int) -> None:
+def _guard_size(request: Fetch, result: Any) -> None:
+    """Measures the result as it goes into the history: re-encoded as UTF-8 and JSON-escaped it can be
+    considerably larger than the response body (twice for a Latin-1 page full of umlauts)."""
+    size = len(pydantic_data_converter.payload_converter.to_payload(result).data)
     if size > MAX_RESULT_BYTES:
         raise ApplicationError(
             f"{request.url}: {size} Bytes sind zu groß für die Workflow-History; "
@@ -84,16 +88,18 @@ def _guard_size(request: Fetch, size: int) -> None:
 def fetch_text(request: Fetch) -> str:
     """Page as text (HTML, XML); parse it in the crawler's own activity."""
     response = get(request)
-    _guard_size(request, len(response.content))
-    return response.text
+    text = response.text
+    _guard_size(request, text)
+    return text
 
 
 @activity.defn
 def fetch_json(request: Fetch) -> Any:
     """JSON document; a body that is no JSON counts as a server error and is retried."""
     response = get(request)
-    _guard_size(request, len(response.content))
     try:
-        return response.json()
+        data = response.json()
     except ValueError:
         raise ApplicationError(f"{request.url}: Antwort ist kein JSON", type="InvalidJson")
+    _guard_size(request, data)
+    return data

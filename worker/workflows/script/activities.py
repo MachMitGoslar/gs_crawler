@@ -1,5 +1,4 @@
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -9,6 +8,7 @@ from pathlib import Path
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
+from activities.output import copy_asset
 from runtime.paths import crawlers_root, output_root
 
 
@@ -35,7 +35,7 @@ def run_script(input: ScriptInput) -> None:
     output = output_root() / input.crawler_id
 
     for asset in input.assets:
-        shutil.copyfile(source / asset, output / asset)
+        copy_asset(input.crawler_id, asset)
 
     env = {
         "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
