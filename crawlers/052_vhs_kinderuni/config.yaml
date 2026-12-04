@@ -1,0 +1,49 @@
+# VHS Goslar - junge vhs: Kurse für Kinder und Jugendliche (inkl. vhs.Kinderuni)
+id: "052_vhs_kinderuni"
+name: "VHS Kinderuni"
+
+url: "https://www.vhs-goslar.de/kurse/junge-vhs"
+base_url: "https://www.vhs-goslar.de"
+
+schedule: "0 9 * * *"
+run_on_start: true
+
+selectors:
+  container: "table.kw-kursuebersicht-table tr.kw-table-row"
+
+  title:
+    selector: "td[id$='-titel'] a"
+    attribute: "text"
+
+  description:
+    # "So. 29.11.2026, 11.00 Uhr" -> nur das Datum
+    selector: "td[id$='-beginn']"
+    attribute: "text"
+    regex: "(\\d{2}\\.\\d{2}\\.\\d{4})"
+    prefix: "Kursbeginn: "
+    default: ""
+
+  call_to_action_url:
+    selector: "td[id$='-titel'] a"
+    attribute: "href"
+    prefix: "https://www.vhs-goslar.de"
+
+  image_url:
+    default: null
+
+output:
+  single:
+    enabled: true
+    filename: "052_vhs_kinderuni.json"
+    cta_override: "https://crawler.goslar.app/crawler/052_vhs_kinderuni/052_vhs_kinderuni_alle.json"
+    title_override: "VHS Kinderuni"
+
+  all:
+    enabled: true
+    filename: "052_vhs_kinderuni_alle.json"
+
+selection:
+  strategy: "random"
+
+post_process:
+  single_description_template: "{title} – {description}"

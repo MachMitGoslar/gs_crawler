@@ -1,0 +1,50 @@
+# VHS Goslar - Kurstipps der Startseite
+id: "051_vhs"
+name: "VHS Goslar Kurse"
+
+url: "https://www.vhs-goslar.de/"
+base_url: "https://www.vhs-goslar.de"
+
+schedule: "0 9 * * *"
+run_on_start: true
+
+selectors:
+  # Kurstipps-Tabelle auf der Startseite (seit dem TYPO3-Relaunch eine Tabelle statt Divs)
+  container: "table.kw-highlight-table tr.kw-table-row"
+
+  title:
+    selector: "td[id$='-titel'] a"
+    attribute: "text"
+
+  description:
+    # "So., 13.12.2026" (mit versteckter Beschriftung) -> nur das Datum
+    selector: "td[id$='-beginn']"
+    attribute: "text"
+    regex: "(\\d{2}\\.\\d{2}\\.\\d{4})"
+    prefix: "Kursbeginn: "
+    default: ""
+
+  call_to_action_url:
+    selector: "td[id$='-titel'] a"
+    attribute: "href"
+    prefix: "https://www.vhs-goslar.de"
+
+  image_url:
+    default: null   # keine Bilder in der Liste
+
+output:
+  single:
+    enabled: true
+    filename: "051_vhs.json"
+    cta_override: "https://crawler.goslar.app/crawler/051_vhs/051_vhs-alle.json"
+    title_override: "VHS Empfehlungen"
+
+  all:
+    enabled: true
+    filename: "051_vhs-alle.json"
+
+selection:
+  strategy: "random"
+
+post_process:
+  single_description_template: "{title} – {description}"

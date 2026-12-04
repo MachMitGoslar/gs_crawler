@@ -1,14 +1,14 @@
 # =============================================================================
-# Production Docker Compose for GS Crawler Stack
+# GS Crawler Stack: Temporal, Worker pro Gruppe, Dienste
 # GENERATED FILE - Do not edit directly!
-# Edit crawlers.yaml and run: python scripts/generate-compose.py
-# Uses pre-built images from GitHub Container Registry
+# Edit crawlers.yaml or infra/compose.template.yaml and run: ./scripts/generate-all.sh
 # =============================================================================
+# Projektname wie der Repo-Ordner: ein `up --remove-orphans` räumt Container früherer Versionen mit ab
+name: gs_crawler
 
 # Gemeinsame Härtung: kein Root, schreibgeschütztes Dateisystem, keine Capabilities.
 # Beschreibbar sind nur /tmp (tmpfs) und die gemounteten Ordner.
-x-crawler-defaults: &crawler-defaults
-  user: "${CRAWLER_UID:?CRAWLER_UID fehlt (UID des Hosting-Users, siehe .env.example)}:${CRAWLER_GID:?CRAWLER_GID fehlt (GID des Hosting-Users, siehe .env.example)}"
+x-hardening: &hardening
   read_only: true
   cap_drop:
     - ALL
@@ -20,271 +20,54 @@ x-crawler-defaults: &crawler-defaults
   restart: unless-stopped
 
 services:
-  # === INFRASTRUCTURE ===
-  gs_health_monitor:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_000_health_monitor:latest
+
+  crawler_worker_generic:
+    <<: *hardening
+    image: ghcr.io/machmitgoslar/gs_crawler_temporal_worker:latest
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+      args:
+        VARIANT: base
+    user: "${CRAWLER_UID:?CRAWLER_UID fehlt (siehe .env.example)}:${CRAWLER_GID:?CRAWLER_GID fehlt (siehe .env.example)}"
+    # Nur Frontend-Netz: Temporal-API und Internet, kein Zugriff auf Postgres
+    networks:
+      - temporal-frontend
+    depends_on:
+      temporal-create-namespace:
+        condition: service_completed_successfully
+    environment:
+      - TEMPORAL_HOST=temporal
+      - TEMPORAL_PORT=7233
+      - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
+      - REGISTRY_FILE=/app/crawlers.yaml
+      - WORKER_GROUP=generic
     volumes:
-      - type: bind
-        source: ./httpdocs/crawler
-        target: /app/output
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ./httpdocs/crawler/000_health_monitor
-        target: /app/output/000_health_monitor
-        bind:
-          create_host_path: false
       - type: bind
         source: ./crawlers.yaml
-        target: /app/configs/crawlers.yaml
+        target: /app/crawlers.yaml
         read_only: true
         bind:
           create_host_path: false
-    ports:
-      - "5015:5000"
-    container_name: gs_health_monitor
-    depends_on:
-      - gs_generic_scraper_simple
-      - gs_generic_scraper_tschuessschule
-
-  # === NEWS & MEDIA ===
-  gs_compiler_001_senioren:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_001_senioren:latest
-    volumes:
       - type: bind
-        source: ./httpdocs/crawler/001_senioren
-        target: /app/output
+        source: ./crawlers
+        target: /app/crawlers
+        read_only: true
         bind:
           create_host_path: false
-    container_name: gs_compiler_001_senioren
-
-  gs_compiler_040_hp:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_040_hp:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/040_hp
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_040_hp
-
-  # === EVENTS ===
-  gs_compiler_004_zufaellig-nix-vor:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_004_zufaellig-nix-vor:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/004_zufaellig-nix-vor
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_004_zufaellig-nix-vor
-
-  gs_compiler_014_kunst_in_ar:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_014_kunst_in_ar:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/014_kunst_in_ar
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_014_kunst_in_ar
-
-  gs_compiler_019_was_app:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_019_was_app:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/019_was_app
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_019_was_app
-
-  gs_compiler_027_erster_freitag:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_027_erster_freitag:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/027_erster_freitag
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_027_erster_freitag
-
-  gs_compiler_070_wochenmarkt:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_070_wochenmarkt:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/070_wochenmarkt
-        target: /app/output
-        bind:
-          create_host_path: false
-    env_file:
-      - .env
-    container_name: gs_compiler_070_wochenmarkt
-
-  # === COMMUNITY & VOLUNTEERING ===
-  gs_compiler_031_goslarer_geschichten:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_031_goslarer_geschichten:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/031_goslarer_geschichten
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_031_goslarer_geschichten
-
-  gs_compiler_042_freiwilligen:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_042_freiwilligen:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/042_freiwilligen
-        target: /app/output
-        bind:
-          create_host_path: false
-    env_file:
-      - .env
-    container_name: gs_compiler_042_freiwilligen
-
-  # === ENVIRONMENTAL MONITORING ===
-  gs_compiler_045_naturgefahren:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_045_naturgefahren:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/045_naturgefahren
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_045_naturgefahren
-
-  gs_compiler_046_bio_stadt_goslar:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_046_bio_stadt_goslar:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/046_bio_stadt_goslar
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_046_bio_stadt_goslar
-
-  gs_compiler_047_bodenwasser:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_047_bodenwasser:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/047_bodenwasser
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_047_bodenwasser
-
-  # === MOBILITÄT & VERKEHR ===
-  gs_compiler_073_busflotte:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_073_busflotte:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/073_busflotte
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_073_busflotte
-
-  # === SPECIALIZED ===
-  gs_compiler_032_webcams_goslar:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_032_webcams_goslar:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/032_webcams_goslar
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_032_webcams_goslar
-
-  gs_compiler_033_goslar24-7:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_033_goslar24-7:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/033_goslar24-7
-        target: /app/output
-        bind:
-          create_host_path: false
-      - gs_033_data:/data
-    container_name: gs_compiler_033_goslar_24-7
-
-  gs_compiler_056_serviceportal:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_056_serviceportal:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/056_serviceportal
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_056_serviceportal
-
-  gs_compiler_060_defi_kataster:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_060_defi_kataster:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/060_defi_kataster
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_060_defi_kataster
-
-  gs_compiler_080_bereitschaftsdienste:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_080_bereitschaftsdienste:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/080_bereitschaftsdienste
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_080_bereitschaftsdienste
-
-  # === API SERVICES ===
-  gs_compiler_068_altstadtfest:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_068_altstadtfest:latest
-    ports:
-      - "5016:5000"
-    container_name: gs_compiler_068_altstadtfest
-
-  gs_compiler_072_karriere:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_072_karriere:latest
-    volumes:
-      - type: bind
-        source: ./httpdocs/crawler/072_karriere
-        target: /app/output
-        bind:
-          create_host_path: false
-    container_name: gs_compiler_072_karriere
-
-  # === GENERIC SCRAPER (Config-Driven) ===
-  gs_generic_scraper_simple:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_generic_scraper:latest
-    volumes:
       - type: bind
         source: ./httpdocs/crawler/002_gz
         target: /app/output/002_gz
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/019_was_app
+        target: /app/output/019_was_app
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/031_goslarer_geschichten
+        target: /app/output/031_goslarer_geschichten
         bind:
           create_host_path: false
       - type: bind
@@ -298,6 +81,11 @@ services:
         bind:
           create_host_path: false
       - type: bind
+        source: ./httpdocs/crawler/050_tschuessschule_studium
+        target: /app/output/050_tschuessschule_studium
+        bind:
+          create_host_path: false
+      - type: bind
         source: ./httpdocs/crawler/051_vhs
         target: /app/output/051_vhs
         bind:
@@ -305,6 +93,16 @@ services:
       - type: bind
         source: ./httpdocs/crawler/052_vhs_kinderuni
         target: /app/output/052_vhs_kinderuni
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/053_tschuessschule_praktikum
+        target: /app/output/053_tschuessschule_praktikum
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/054_tschuessschule_ausbildung
+        target: /app/output/054_tschuessschule_ausbildung
         bind:
           create_host_path: false
       - type: bind
@@ -352,42 +150,402 @@ services:
         target: /app/output/106_ratsgymnasium
         bind:
           create_host_path: false
-      - type: bind
-        source: ./crawler_configs/simple
-        target: /app/configs
-        read_only: true
-        bind:
-          create_host_path: false
-    environment:
-      DISABLED_CONFIGS: "048_jerstedt"
-    container_name: gs_generic_scraper_simple
 
-  gs_generic_scraper_tschuessschule:
-    <<: *crawler-defaults
-    image: ghcr.io/machmitgoslar/gs_crawler_generic_scraper:latest
+  crawler_worker_data:
+    <<: *hardening
+    image: ghcr.io/machmitgoslar/gs_crawler_temporal_worker:latest
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+      args:
+        VARIANT: base
+    user: "${CRAWLER_UID:?CRAWLER_UID fehlt (siehe .env.example)}:${CRAWLER_GID:?CRAWLER_GID fehlt (siehe .env.example)}"
+    # Nur Frontend-Netz: Temporal-API und Internet, kein Zugriff auf Postgres
+    networks:
+      - temporal-frontend
+    depends_on:
+      temporal-create-namespace:
+        condition: service_completed_successfully
+    environment:
+      - TEMPORAL_HOST=temporal
+      - TEMPORAL_PORT=7233
+      - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
+      - REGISTRY_FILE=/app/crawlers.yaml
+      - WORKER_GROUP=data
     volumes:
       - type: bind
-        source: ./httpdocs/crawler/050_tschuessschule_studium
-        target: /app/output/050_tschuessschule_studium
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ./httpdocs/crawler/053_tschuessschule_praktikum
-        target: /app/output/053_tschuessschule_praktikum
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ./httpdocs/crawler/054_tschuessschule_ausbildung
-        target: /app/output/054_tschuessschule_ausbildung
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ./crawler_configs/tschuessschule
-        target: /app/configs
+        source: ./crawlers.yaml
+        target: /app/crawlers.yaml
         read_only: true
         bind:
           create_host_path: false
-    container_name: gs_generic_scraper_tschuessschule
+      - type: bind
+        source: ./httpdocs/crawler/001_senioren
+        target: /app/output/001_senioren
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/014_kunst_in_ar
+        target: /app/output/014_kunst_in_ar
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/027_erster_freitag
+        target: /app/output/027_erster_freitag
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/040_hp
+        target: /app/output/040_hp
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/045_naturgefahren
+        target: /app/output/045_naturgefahren
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/073_busflotte
+        target: /app/output/073_busflotte
+        bind:
+          create_host_path: false
+
+  crawler_worker_html:
+    <<: *hardening
+    image: ghcr.io/machmitgoslar/gs_crawler_temporal_worker:latest
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+      args:
+        VARIANT: base
+    user: "${CRAWLER_UID:?CRAWLER_UID fehlt (siehe .env.example)}:${CRAWLER_GID:?CRAWLER_GID fehlt (siehe .env.example)}"
+    # Nur Frontend-Netz: Temporal-API und Internet, kein Zugriff auf Postgres
+    networks:
+      - temporal-frontend
+    depends_on:
+      temporal-create-namespace:
+        condition: service_completed_successfully
+    environment:
+      - TEMPORAL_HOST=temporal
+      - TEMPORAL_PORT=7233
+      - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
+      - REGISTRY_FILE=/app/crawlers.yaml
+      - WORKER_GROUP=html
+    volumes:
+      - type: bind
+        source: ./crawlers.yaml
+        target: /app/crawlers.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/004_zufaellig-nix-vor
+        target: /app/output/004_zufaellig-nix-vor
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/046_bio_stadt_goslar
+        target: /app/output/046_bio_stadt_goslar
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/056_serviceportal
+        target: /app/output/056_serviceportal
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/060_defi_kataster
+        target: /app/output/060_defi_kataster
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/072_karriere
+        target: /app/output/072_karriere
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/080_bereitschaftsdienste
+        target: /app/output/080_bereitschaftsdienste
+        bind:
+          create_host_path: false
+
+  crawler_worker_media:
+    <<: *hardening
+    image: ghcr.io/machmitgoslar/gs_crawler_temporal_worker_media:latest
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+      args:
+        VARIANT: media
+    user: "${CRAWLER_UID:?CRAWLER_UID fehlt (siehe .env.example)}:${CRAWLER_GID:?CRAWLER_GID fehlt (siehe .env.example)}"
+    # Nur Frontend-Netz: Temporal-API und Internet, kein Zugriff auf Postgres
+    networks:
+      - temporal-frontend
+    depends_on:
+      temporal-create-namespace:
+        condition: service_completed_successfully
+    environment:
+      - TEMPORAL_HOST=temporal
+      - TEMPORAL_PORT=7233
+      - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
+      - REGISTRY_FILE=/app/crawlers.yaml
+      - WORKER_GROUP=media
+    volumes:
+      - type: bind
+        source: ./crawlers.yaml
+        target: /app/crawlers.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/032_webcams_goslar
+        target: /app/output/032_webcams_goslar
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/033_goslar24-7
+        target: /app/output/033_goslar24-7
+        bind:
+          create_host_path: false
+      - gs_033_data:/data
+      - type: bind
+        source: ./httpdocs/crawler/047_bodenwasser
+        target: /app/output/047_bodenwasser
+        bind:
+          create_host_path: false
+
+  crawler_worker_freiwilligen:
+    <<: *hardening
+    image: ghcr.io/machmitgoslar/gs_crawler_temporal_worker:latest
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+      args:
+        VARIANT: base
+    user: "${CRAWLER_UID:?CRAWLER_UID fehlt (siehe .env.example)}:${CRAWLER_GID:?CRAWLER_GID fehlt (siehe .env.example)}"
+    # Nur Frontend-Netz: Temporal-API und Internet, kein Zugriff auf Postgres
+    networks:
+      - temporal-frontend
+    depends_on:
+      temporal-create-namespace:
+        condition: service_completed_successfully
+    environment:
+      - TEMPORAL_HOST=temporal
+      - TEMPORAL_PORT=7233
+      - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
+      - REGISTRY_FILE=/app/crawlers.yaml
+      - WORKER_GROUP=freiwilligen
+      - FREIWILLIGEN_AGENTUR_API_KEY=${FREIWILLIGEN_AGENTUR_API_KEY:?FREIWILLIGEN_AGENTUR_API_KEY fehlt (siehe .env.example)}
+    volumes:
+      - type: bind
+        source: ./crawlers.yaml
+        target: /app/crawlers.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/042_freiwilligen
+        target: /app/output/042_freiwilligen
+        bind:
+          create_host_path: false
+
+  crawler_worker_wochenmarkt:
+    <<: *hardening
+    image: ghcr.io/machmitgoslar/gs_crawler_temporal_worker:latest
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+      args:
+        VARIANT: base
+    user: "${CRAWLER_UID:?CRAWLER_UID fehlt (siehe .env.example)}:${CRAWLER_GID:?CRAWLER_GID fehlt (siehe .env.example)}"
+    # Nur Frontend-Netz: Temporal-API und Internet, kein Zugriff auf Postgres
+    networks:
+      - temporal-frontend
+    depends_on:
+      temporal-create-namespace:
+        condition: service_completed_successfully
+    environment:
+      - TEMPORAL_HOST=temporal
+      - TEMPORAL_PORT=7233
+      - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
+      - REGISTRY_FILE=/app/crawlers.yaml
+      - WORKER_GROUP=wochenmarkt
+      - WOCHENMARKT_CLIENT_ID=${WOCHENMARKT_CLIENT_ID:?WOCHENMARKT_CLIENT_ID fehlt (siehe .env.example)}
+      - WOCHENMARKT_CLIENT_SECRET=${WOCHENMARKT_CLIENT_SECRET:?WOCHENMARKT_CLIENT_SECRET fehlt (siehe .env.example)}
+    volumes:
+      - type: bind
+        source: ./crawlers.yaml
+        target: /app/crawlers.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/070_wochenmarkt
+        target: /app/output/070_wochenmarkt
+        bind:
+          create_host_path: false
+
+  # === Dienste außerhalb von Temporal ===
+  068_altstadtfest:
+    <<: *hardening
+    image: ghcr.io/machmitgoslar/gs_crawler_068_altstadtfest:latest
+    build: ./services/068_altstadtfest
+    user: "${CRAWLER_UID:?CRAWLER_UID fehlt (siehe .env.example)}:${CRAWLER_GID:?CRAWLER_GID fehlt (siehe .env.example)}"
+    ports:
+      - "5016:5000"
+
+  # Prüft stündlich, ob die Ausgaben aller Crawler frisch sind (ersetzt den Health Monitor).
+  # Sieht alle Ausgaben, aber nur lesend, und hat keine Secrets.
+  health_worker:
+    <<: *hardening
+    image: ghcr.io/machmitgoslar/gs_crawler_temporal_worker:latest
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+      args:
+        VARIANT: base
+    user: "${CRAWLER_UID:?CRAWLER_UID fehlt (siehe .env.example)}:${CRAWLER_GID:?CRAWLER_GID fehlt (siehe .env.example)}"
+    networks:
+      - temporal-frontend
+    depends_on:
+      temporal-create-namespace:
+        condition: service_completed_successfully
+    environment:
+      - TEMPORAL_HOST=temporal
+      - TEMPORAL_PORT=7233
+      - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
+      - REGISTRY_FILE=/app/crawlers.yaml
+      - WORKER_GROUP=health
+    volumes:
+      - type: bind
+        source: ./crawlers.yaml
+        target: /app/crawlers.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler
+        target: /app/output
+        read_only: true
+        bind:
+          create_host_path: false
+
+
+  postgresql:
+    <<: *hardening
+    image: postgres:16
+    # Der Entrypoint startet als root, korrigiert Rechte am Datenordner und wechselt dann zum User postgres
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+      - /var/run/postgresql:rw,noexec,nosuid,size=1m
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt (siehe .env.example)}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER fehlt (siehe .env.example)}
+    networks:
+      - temporal-backend
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
+
+  temporal-admin-tools:
+    <<: *hardening
+    image: temporalio/admin-tools:1.31.0
+    restart: on-failure:6
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    environment:
+      - DB=postgres12
+      - DB_PORT=5432
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PWD=${POSTGRES_PASSWORD}
+      - POSTGRES_SEEDS=postgresql
+      - SQL_PASSWORD=${POSTGRES_PASSWORD}
+    networks:
+      - temporal-backend
+    volumes:
+      - ./infra/temporal/scripts:/scripts:ro
+    entrypoint: ["/bin/sh"]
+    command: /scripts/setup-postgres.sh
+
+  temporal:
+    <<: *hardening
+    image: temporalio/server:1.31.0
+    depends_on:
+      temporal-admin-tools:
+        condition: service_completed_successfully
+    environment:
+      - DB=postgres12
+      - DB_PORT=5432
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PWD=${POSTGRES_PASSWORD}
+      - POSTGRES_SEEDS=postgresql
+      - BIND_ON_IP=0.0.0.0
+      - DYNAMIC_CONFIG_FILE_PATH=config/dynamicconfig/development-sql.yaml
+    # Einziger Dienst in beiden Netzen: spricht mit Postgres und bedient Worker und UI
+    networks:
+      - temporal-backend
+      - temporal-frontend
+    volumes:
+      - ./infra/temporal/dynamicconfig:/etc/temporal/config/dynamicconfig:ro
+    ports:
+      - 127.0.0.1:${TEMPORAL_PORT:-7233}:7233
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "7233"]
+      interval: 5s
+      timeout: 3s
+      start_period: 30s
+      retries: 60
+
+  temporal-create-namespace:
+    <<: *hardening
+    image: temporalio/admin-tools:1.31.0
+    restart: on-failure:5
+    depends_on:
+      temporal:
+        condition: service_healthy
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+      - DEFAULT_NAMESPACE=default
+    networks:
+      - temporal-frontend
+    volumes:
+      - ./infra/temporal/scripts:/scripts:ro
+    entrypoint: ["/bin/sh"]
+    command: /scripts/create-namespace.sh
+
+  temporal-ui:
+    <<: *hardening
+    image: temporalio/ui:2.49.1
+    depends_on:
+      temporal:
+        condition: service_healthy
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+      - TEMPORAL_CORS_ORIGINS=http://localhost:3000
+    networks:
+      - temporal-frontend
+    ports:
+      - 127.0.0.1:${TEMPORAL_UI_PORT:-8080}:8080
 
 volumes:
+  postgres-data:
   gs_033_data:
+
+networks:
+  # Datenbank-Netz ohne Internet und ohne Crawler
+  temporal-backend:
+    internal: true
+  # Temporal-API für Worker und UI; Worker brauchen hier Internet zum Crawlen
+  temporal-frontend:

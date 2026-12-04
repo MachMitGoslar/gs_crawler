@@ -1,0 +1,59 @@
+# Goslarer Stadtgeschichten: Mitgliederzeitschrift des Geschichtsvereins Goslar
+# (das frühere Forum auf goslarer-geschichten.de ist offline)
+id: "031_goslarer_geschichten"
+name: "Goslarer Stadtgeschichten"
+
+url: "https://geschichtsvereingoslar.de/Stadtgeschichten/"
+base_url: "https://geschichtsvereingoslar.de"
+
+schedule: "0 9 * * *"
+run_on_start: true
+
+# Die Seite listet die Hefte unsortiert; neuestes Upload-Datum zuerst
+sort: "latest"
+
+selectors:
+  # Jede Ausgabe steht doppelt im Download-Widget (breite und schmale Variante), die schmale reicht
+  container: "div.cm-download-widget.widget-small"
+
+  title:
+    selector: "b"
+    attribute: "text"
+
+  description:
+    # "Ausgabe 3/2026" steht lose im Widget zwischen <br>; ältere Hefte haben keine Angabe
+    selector: ":scope"
+    attribute: "text"
+    regex: "(Ausgabe\\s*\\d+/\\d{4})"
+    default: "Mitgliederzeitschrift des Geschichtsvereins Goslar"
+
+  call_to_action_url:
+    # Download-Link zum PDF
+    selector: "a[href*='.pdf']"
+    attribute: "href"
+    prefix: "https://geschichtsvereingoslar.de"
+
+  image_url:
+    default: "https://machmit.goslar.de/fileadmin/media-machmit/goslar-app/einmarsch.gif"
+
+  published_at:
+    # Kein Datum auf der Seite; der Link trägt den Upload-Zeitpunkt als Hex-Millisekunden (_=1a07754c90c)
+    selector: "a[href*='.pdf']"
+    attribute: "href"
+    regex: "[?&]_=([0-9a-f]+)"
+    date_format: "epoch_ms_hex"
+
+output:
+  single:
+    enabled: true
+    filename: "031-goslarer_geschichten_card.json"
+
+  all:
+    enabled: true
+    filename: "031-goslarer_geschichten_index.json"
+
+selection:
+  strategy: "first"
+
+post_process:
+  single_description_template: "{description} – Mitgliederzeitschrift des Geschichtsvereins Goslar"
