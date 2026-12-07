@@ -6,7 +6,10 @@ agree on the key. Only needs croniter, no other worker code.
 """
 from datetime import datetime, timedelta, timezone
 
-# Gatus builds the key of an external endpoint as <group>_<name>, both with these characters replaced by '-'
+# Group of crawlers whose category is missing in crawlers.yaml
+FALLBACK_GROUP = "Sonstige"
+
+# Gatus builds the key of an external endpoint as <group>_<name>, lowercased, with these characters replaced by '-'
 GATUS_KEY_CHARS = " /_,.#+&"
 
 # A run pushes at its end: allow for the schedule's jitter and a run up to RUN_TIMEOUT (runtime/scheduler.py)
@@ -19,7 +22,21 @@ _HORIZON = timedelta(days=60)
 def gatus_key(group: str, name: str) -> str:
     def clean(part: str) -> str:
         return "".join("-" if ch in GATUS_KEY_CHARS else ch for ch in part)
-    return f"{clean(group)}_{clean(name)}"
+    key = f"{clean(group)}_{clean(name)}".lower()
+    if not key.isascii():
+        raise ValueError(f"Gatus-Schlüssel {key!r} enthält Nicht-ASCII-Zeichen, Push würde 404 liefern")
+    return key
+
+
+# Gatus v5.38 does not find an external endpoint whose key holds non-ASCII letters (push answers 404, encoded
+# or not), so group names are written without umlauts
+_ASCII = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss"})
+
+
+def crawler_group(category: str | None, categories: dict) -> str:
+    """Gatus group of a crawler: the display name of its category in crawlers.yaml (categories.<key>.name)."""
+    name = (categories.get(category or "") or {}).get("name") or FALLBACK_GROUP
+    return name.translate(_ASCII)
 
 
 def heartbeat_interval(cron_expressions: list[str]) -> timedelta:

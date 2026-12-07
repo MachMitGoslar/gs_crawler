@@ -1,196 +1,1138 @@
 # =============================================================================
-# Gatus: ein External Endpoint pro aktivem Temporal-Crawler (außer monitor: false)
+# Gatus: Crawler-Läufe (Push), veröffentlichte Ausgaben und Infrastruktur
 # GENERATED FILE - Do not edit directly!
-# Edit crawlers.yaml and run: ./scripts/generate-all.sh
+# Edit crawlers.yaml or infra/gatus/gs-theme.css and run: ./scripts/generate-all.sh
 # =============================================================================
+alerting:
+  email:
+    from: "${GATUS_SMTP_FROM}"
+    username: "${GATUS_SMTP_USERNAME}"
+    password: "${GATUS_SMTP_PASSWORD}"
+    host: "${GATUS_SMTP_HOST}"
+    port: ${GATUS_SMTP_PORT}
+    to: "${GATUS_ALERT_TO}"
 storage:
   type: sqlite
   path: /data/data.db
+ui:
+  title: Crawler-Status | GS-App
+  description: Status der Crawler, die Inhalte für die GS-App sammeln
+  header: Crawler-Status
+  login-subtitle: Goslar App
+  dashboard-heading: Crawler-Status
+  dashboard-subheading: Jeder Lauf meldet sich hier; dazu prüft Gatus die veröffentlichten Ausgaben.
+  link: https://crawler.goslar.app
+  buttons:
+  - name: Ausgaben
+    link: https://crawler.goslar.app/
+  - name: GitHub
+    link: https://github.com/MachMitGoslar/gs_crawler
+  favicon:
+    default: data:image/png;base64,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
+    size16x16: data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABGdBTUEAALGPC/xhBQAAACBjSFJNAAB6JgAAgIQAAPoAAACA6AAAdTAAAOpgAAA6mAAAF3CculE8AAAAeGVYSWZNTQAqAAAACAAEARoABQAAAAEAAAA+ARsABQAAAAEAAABGASgAAwAAAAEAAgAAh2kABAAAAAEAAABOAAAAAAAAAEgAAAABAAAASAAAAAEAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAEKADAAQAAAABAAAAEAAAAAAH2kXFAAAACXBIWXMAAAsTAAALEwEAmpwYAAABXUlEQVQ4EbWTMUvDQBiGn8ultRS0IlbRQatgseAgOgqCCAV/gosg+A9cFZwc/AcOTk4izg7FxUkEXVpElEKxDm2HQqOWtGkaL5UuuehSPAj38SXvc++9dxGXB3gMMIwBtD3pfwEEXRe87s/j1yBCzZphXWkOkVrZ7r0SwsBTpHL+Arfd1DihgLZtM5zMMDG/qSAeteINra8mZlRfLhTgn0u9fEc0NorTsmg23khMLvBZf0UEdqKF2O3AdCZLZuOQ59sTCrkj4okZpha3erkEPWgO/EuRXtun8nLNeGqdkWSaajFHo5JHyqAcNAe+Q0OFKM2YqjyK96fMre6pUHdxlbvg0AC+g9LDGbPLO1jVPPZHnWh8DGH4pxGUg7YFqTqlx3NkJM5S9piObWHVnngvXClXOkD89i+4DgoiMJTKsR01qyug+Q1x0F9DRvzKU8k7CtTv6nMIU//or87AgG+GymdfCOPzpgAAAABJRU5ErkJggg==
+    size32x32: data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAABGdBTUEAALGPC/xhBQAAACBjSFJNAAB6JgAAgIQAAPoAAACA6AAAdTAAAOpgAAA6mAAAF3CculE8AAAAeGVYSWZNTQAqAAAACAAEARoABQAAAAEAAAA+ARsABQAAAAEAAABGASgAAwAAAAEAAgAAh2kABAAAAAEAAABOAAAAAAAAAEgAAAABAAAASAAAAAEAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAIKADAAQAAAABAAAAIAAAAACfCVbEAAAACXBIWXMAAAsTAAALEwEAmpwYAAADYUlEQVRYCe1WW0gUYRT+ZnZHV1111dS8Y6vlouWlyAtJF/PBKNqHiKQgiiCIeu7FgqgXqR67Qj2FQZaQb0YPabgRhmRuYV7D9S6ru7qr666z2/l/M/TJfyCQwB+Gnfn3zDnffOd834zUWIcQNnHJm1ibl94CsMXA/8WAJMkIBYGgCoS4eCVAkvg536P/WIyWJR5NBfVhRhQeu4v49BIqZEDJiQfYZ30GWY5AXOoe+u8elIi4P+DEYIgDoIf1++axLasSBUdvU8EixGeUI4EOU0ohLIfrkGyuhn/BzUgRXpIWJ1QDwI7955F/5BYkWYGsD+OUqwEfgkE/frbVo7f9MTElXB968VDqL/E1O/oFhugUeGeH4J0YpMIBRMSkIzohFzOOT5B1WjJSTi0MrKSWiPJiKOGxMCaYiYVwLLgcWHAPwzX2FeoyoKPHEp1FTQyw5EnZFSiovkP9L4N7ogu++WlExWVARwM6Yn8N70wf5p19mBpoE2JDGAArnmapQdmZV6TBIGwvrBjvbeGy1ClhyK+qg+XQDU5SR9MF2m8jKjZuhxAApv3ImCTstT7lUuxsvoyR7y2calZCXfaj+91NBHxuGOPNGP3RRK3ZuDiLEApTyXjSd5/iw7bknabib/ikJ2YfoIFMJdr7aTg7YX9/n/eezYDoMAoBYLJmemdrcW4EvjknciuuoJiMiLmOZ2aAD+HA50dwT9qhBjx0PSLkB0IAQAh0+ggOQJJ0/BMqlswn4HOh9XkV5ib7YS6/hPLaRiq+CFvDSWKFAAhkFwjhM0e6H+QAIk2ZiDQloae1Hu7xLjgdnZz2oY4nyKu8TsOnwjlsA+EUWkJWLFPUWE8zp1sxmJBdcpE0P4g+28MVzbMeceFLnIEgWaaoG4sBIJ6mhtox3N3AnyrvYB3MpbU0aQAJACodaRYrwqMSiZ1MMqgcckghAsRUwFLRSxedb69yB0zZdRylpxuQU3YNrgk7okzp2L6zhlec/vWRe4MoBZqsmPmBrFOQVXQOmYVnEZOcz4dzyTuJqcEPcHx7SUy1kjBC9IoWY0ATAJ6SvguYKzKdKwYjtV5PbfBgeWmZy07UgFbhCalgNZj/MkkqKzuBJc/q1t+9dbECF9oBrEmq5cNjzW3rTgU7te6ef3qxBWCLgd8WUyN6SLm9EAAAAABJRU5ErkJggg==
+  dark-mode: false
+  default-sort-by: group
+  custom-css: |
+    /*
+     * Gatus im Look der Goslar App (Design-System-Artefakt „Goslar App“, tokens.json).
+     * Weiße Karten auf gray20, Gold für alles Antippbare, fette schwarze Überschriften in Inter, nur hell.
+     * Gatus baut auf shadcn/Tailwind: die Farben laufen über dessen HSL-Variablen, der Rest über die festen
+     * Klassen der Gatus-Oberfläche (geprüft mit v5.38.0). Kein Dollarzeichen verwenden: Gatus liest es als Umgebungsvariable.
+     * Gatus lädt diese Datei vor seinem eigenen app.css: gegen Tailwind-Klassen hilft nur !important.
+     */
+
+    :root {
+      --background: 0 0% 96%;              /* gray20 #f5f5f5 */
+      --foreground: 0 0% 8%;               /* darkText #141414 */
+      --card: 0 0% 100%;                   /* surface */
+      --card-foreground: 0 0% 8%;
+      --popover: 0 0% 100%;
+      --popover-foreground: 0 0% 8%;
+      --primary: 43 100% 34%;              /* primary #ab7c00 (Gold) */
+      --primary-foreground: 0 0% 100%;
+      --secondary: 0 0% 96%;
+      --secondary-foreground: 0 0% 8%;
+      --muted: 0 0% 96%;
+      --muted-foreground: 60 1% 37%;       /* placeholder #5e5e5d */
+      --accent: 0 0% 96%;                  /* Hover-Fläche: gray20 */
+      --accent-foreground: 0 0% 8%;
+      --destructive: 350 100% 34%;         /* error #ae001d */
+      --destructive-foreground: 0 0% 100%;
+      --border: 240 4% 90%;                /* shadowRgba auf Weiß */
+      --input: 240 18% 88%;                /* gray40 #dbdbe6 */
+      --ring: 43 100% 34%;
+      --radius: 8px;                       /* radius-8 für Felder */
+
+      --gs-hairline: rgba(188, 187, 193, 0.4);   /* shadowRgba */
+      --gs-shadow-card: 0 6px 8px rgba(188, 187, 193, 0.4);
+      --gs-gold: #ab7c00;
+      --gs-ok-bg: #d1fadf;                 /* server-status-abgeschlossen */
+      --gs-ok-text: #027a48;
+      --gs-fail-bg: #fecdca;               /* server-status-pruefung */
+      --gs-fail-text: #b42318;
+      --gs-off-bg: #ebebeb;                /* server-status-disabled */
+      --gs-off-text: #707070;
+    }
+
+    body {
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif !important;
+      color: #141414 !important;
+      background: #f5f5f5 !important;
+    }
+
+    /* Kopf: weiße Fläche mit Haarlinie, Titel fett; das Zeichen der App gehört nicht in die Oberfläche */
+    header {
+      background: #fff !important;
+      backdrop-filter: none !important;
+      border-bottom: 1px solid var(--gs-hairline) !important;
+    }
+    header a > div:has(> img) {
+      display: none !important;
+    }
+    /* Unter dem Titel steht bei Gatus fest „System Monitoring Dashboard“ */
+    header a p {
+      font-size: 0 !important;
+    }
+    header a p::after {
+      content: "Goslar App";
+      font-size: 14px;
+      line-height: 18px;
+    }
+    header h1 {
+      font-size: 20px !important;
+      line-height: 26px !important;
+      font-weight: 700 !important;
+      letter-spacing: 0 !important;
+    }
+    header nav a {
+      color: var(--gs-gold) !important;
+      font-size: 17px !important;
+      font-weight: 500 !important;
+    }
+    header nav a:hover {
+      background: transparent !important;
+      color: var(--gs-gold) !important;
+      opacity: 0.7 !important;
+    }
+
+    /* Seitentitel wie ga-header__title */
+    main h1 {
+      font-size: 34px !important;
+      line-height: 41px !important;
+      font-weight: 700 !important;
+      letter-spacing: 0 !important;
+    }
+    main h1 + p {
+      color: #5e5e5d !important;
+      font-size: 14px !important;
+      line-height: 18px !important;
+    }
+    main button[title] svg {
+      color: var(--gs-gold) !important;
+    }
+
+    /* Such- und Filterleiste als Karte, Felder mit radius-8 und gray40-Rand */
+    main .bg-card.rounded-lg.border {
+      border: 1px solid var(--gs-hairline) !important;
+      border-radius: 24px !important;
+      box-shadow: var(--gs-shadow-card) !important;
+    }
+    main input,
+    main button.border-input {
+      border-radius: 8px !important;
+      border-color: #dbdbe6 !important;
+      background: #fff !important;
+    }
+    main input:focus-visible {
+      box-shadow: 0 0 0 1px var(--gs-gold) !important;
+    }
+
+    /* Gruppen: Abschnittsüberschrift auf weiß, Inhalt auf gray20 */
+    .endpoint-group {
+      border: 1px solid var(--gs-hairline) !important;
+      border-radius: 24px !important;
+      background: #fff !important;
+      box-shadow: var(--gs-shadow-card) !important;
+    }
+    .endpoint-group-header {
+      padding: 14px 16px !important;
+      background: #fff !important;
+      border-color: var(--gs-hairline) !important;
+    }
+    .endpoint-group-header:hover {
+      background: #fff !important;
+      opacity: 0.85 !important;
+    }
+    .endpoint-group-header h2 {
+      font-size: 20px !important;
+      line-height: 26px !important;
+      font-weight: 700 !important;
+    }
+    .endpoint-group-header svg {
+      color: var(--gs-gold) !important;
+    }
+    .endpoint-group-content {
+      background: #f5f5f5 !important;
+    }
+
+    /* Endpoints als Karten der App: Haarlinie, shadow-card, radius-24; Antippen senkt die Deckkraft */
+    .endpoint {
+      border: 1px solid var(--gs-hairline) !important;
+      border-radius: 24px !important;
+      box-shadow: var(--gs-shadow-card) !important;
+    }
+    .endpoint:hover {
+      transform: none !important;
+      opacity: 0.9 !important;
+    }
+    .endpoint h3 {
+      font-weight: 700 !important;
+    }
+    .endpoint h3 span:hover {
+      color: var(--gs-gold) !important;
+    }
+
+    /* Status als Pille mit Wort, Farben wie der Meldungsstatus der App */
+    .endpoint .rounded-full.bg-green-500 {
+      background: var(--gs-ok-bg) !important;
+      color: var(--gs-ok-text) !important;
+      border-radius: 22px !important;
+    }
+    .endpoint .rounded-full.bg-red-500 {
+      background: var(--gs-fail-bg) !important;
+      color: var(--gs-fail-text) !important;
+      border-radius: 22px !important;
+    }
+    .endpoint .rounded-full.bg-gray-500,
+    .endpoint .rounded-full.bg-yellow-500 {
+      background: var(--gs-off-bg) !important;
+      color: var(--gs-off-text) !important;
+      border-radius: 22px !important;
+    }
+    .endpoint .rounded-full > span.rounded-full {
+      background: currentColor !important;
+    }
+
+    /* Verlauf: positive Fläche, error für Fehler, gray40 für keine Daten */
+    .endpoint-content .bg-green-500 {
+      background: #74c774 !important;
+    }
+    .endpoint-content .bg-red-500 {
+      background: #ae001d !important;
+    }
+    .endpoint-content .bg-gray-200 {
+      background: #dbdbe6 !important;
+    }
+    .endpoint-content .rounded-sm {
+      border-radius: 3px !important;
+    }
+
+    /* Nur ein helles Design: Umschalter ausblenden */
+    button:has(svg.lucide-moon),
+    button:has(svg.lucide-sun) {
+      display: none !important;
+    }
 endpoints:
-- name: temporal
-  group: infrastruktur
+- name: Temporal-Server
+  group: Infrastruktur
   url: tcp://temporal:7233
   interval: 1m
   conditions:
   - '[CONNECTED] == true'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: Temporal-UI
+  group: Infrastruktur
+  url: http://temporal-ui:8080
+  interval: 5m
+  conditions:
+  - '[STATUS] == 200'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: Webserver
+  group: Infrastruktur
+  url: https://crawler.goslar.app/
+  interval: 5m
+  conditions:
+  - '[STATUS] == 200'
+  - '[CERTIFICATE_EXPIRATION] > 168h'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 001_senioren · Ausgabe
+  group: News & Media
+  url: https://crawler.goslar.app/crawler/001_senioren/001_senioren_feed.xml
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 002_gz · Ausgabe
+  group: News & Media
+  url: https://crawler.goslar.app/crawler/002_gz/002_goslarsche.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 040_hp · Ausgabe
+  group: News & Media
+  url: https://crawler.goslar.app/crawler/040_hp/040_hp.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 004_zufaellig-nix-vor · Ausgabe
+  group: Events
+  url: https://crawler.goslar.app/crawler/004_zufaellig-nix-vor/004_zufaellig-nix-vor.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 014_kunst_in_ar · Ausgabe
+  group: Events
+  url: https://crawler.goslar.app/crawler/014_kunst_in_ar/017-kunst-in-ar-single.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 019_was_app · Ausgabe
+  group: Events
+  url: https://crawler.goslar.app/crawler/019_was_app/019_was_app.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 027_erster_freitag · Ausgabe
+  group: Events
+  url: https://crawler.goslar.app/crawler/027_erster_freitag/027-erster-freitag.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 041_immenrode · Ausgabe
+  group: Local Communities
+  url: https://crawler.goslar.app/crawler/041_immenrode/041_immenrode.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 086_liebenburg · Ausgabe
+  group: Local Communities
+  url: https://crawler.goslar.app/crawler/086_liebenburg/086_liebenburg.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 087_langelsheim · Ausgabe
+  group: Local Communities
+  url: https://crawler.goslar.app/crawler/087_langelsheim/087_langelsheim.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 088_braunlage · Ausgabe
+  group: Local Communities
+  url: https://crawler.goslar.app/crawler/088_braunlage/088_braunlage.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 089_seesen · Ausgabe
+  group: Local Communities
+  url: https://crawler.goslar.app/crawler/089_seesen/089_seesen.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 090_bad_harzburg · Ausgabe
+  group: Local Communities
+  url: https://crawler.goslar.app/crawler/090_bad_harzburg/090_bad_harzburg.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 057_cvd · Ausgabe
+  group: Local Communities
+  url: https://crawler.goslar.app/crawler/057_cvd/057_cvd.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 059_bbs · Ausgabe
+  group: Local Communities
+  url: https://crawler.goslar.app/crawler/059_bbs/059_bbs.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 092_lewerdaele · Ausgabe
+  group: Local Communities
+  url: https://crawler.goslar.app/crawler/092_lewerdaele/092_lewerdaele.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 106_ratsgymnasium · Ausgabe
+  group: Local Communities
+  url: https://crawler.goslar.app/crawler/106_ratsgymnasium/106_ratsgymnasium.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 044_wiedelah · Ausgabe
+  group: Local Communities
+  url: https://crawler.goslar.app/crawler/044_wiedelah/044-wiedelah.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 031_goslarer_geschichten · Ausgabe
+  group: Community & Volunteering
+  url: https://crawler.goslar.app/crawler/031_goslarer_geschichten/031-goslarer_geschichten_card.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 042_freiwilligen · Ausgabe
+  group: Community & Volunteering
+  url: https://crawler.goslar.app/crawler/042_freiwilligen/042-freiwilligenagentur.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 045_naturgefahren · Ausgabe
+  group: Environmental Monitoring
+  url: https://crawler.goslar.app/crawler/045_naturgefahren/045_naturgefahren_de.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 046_bio_stadt_goslar · Ausgabe
+  group: Environmental Monitoring
+  url: https://crawler.goslar.app/crawler/046_bio_stadt_goslar/046_bio_stadt_goslar_card.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 047_bodenwasser · Ausgabe
+  group: Environmental Monitoring
+  url: https://crawler.goslar.app/crawler/047_bodenwasser/047_bodenwasser.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 050_tschuessschule_studium · Ausgabe
+  group: Education
+  url: https://crawler.goslar.app/crawler/050_tschuessschule_studium/050-tschuessschule-studium.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 051_vhs · Ausgabe
+  group: Education
+  url: https://crawler.goslar.app/crawler/051_vhs/051_vhs.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 052_vhs_kinderuni · Ausgabe
+  group: Education
+  url: https://crawler.goslar.app/crawler/052_vhs_kinderuni/052_vhs_kinderuni.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 053_tschuessschule_praktikum · Ausgabe
+  group: Education
+  url: https://crawler.goslar.app/crawler/053_tschuessschule_praktikum/053-tschuessschule-praktikum.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 054_tschuessschule_ausbildung · Ausgabe
+  group: Education
+  url: https://crawler.goslar.app/crawler/054_tschuessschule_ausbildung/054-tschuessschule-ausbildung.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 032_webcams_goslar · Ausgabe
+  group: Specialized
+  url: https://crawler.goslar.app/crawler/032_webcams_goslar/032_webcams_goslar.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 033_goslar24-7 · Ausgabe
+  group: Specialized
+  url: https://crawler.goslar.app/crawler/033_goslar24-7/033_gif_schuhhof.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 056_serviceportal · Ausgabe
+  group: Specialized
+  url: https://crawler.goslar.app/crawler/056_serviceportal/056-serviceportal.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 060_defi_kataster · Ausgabe
+  group: Specialized
+  url: https://crawler.goslar.app/crawler/060_defi_kataster/060-defi-kataster.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 080_bereitschaftsdienste · Ausgabe
+  group: Specialized
+  url: https://crawler.goslar.app/crawler/080_bereitschaftsdienste/080_bereitschaftsdienste_card.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 070_wochenmarkt · Ausgabe
+  group: Events
+  url: https://crawler.goslar.app/crawler/070_wochenmarkt/070_wochenmarkt_card.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 072_karriere · Ausgabe
+  group: API Services
+  url: https://crawler.goslar.app/crawler/072_karriere/072_karriere_card.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 073_busflotte · Ausgabe
+  group: Mobilitaet & Verkehr
+  url: https://crawler.goslar.app/crawler/073_busflotte/073_busflotte_card.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
 external-endpoints:
 - name: 001_senioren
-  group: data
+  group: News & Media
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 002_gz
-  group: generic
+  group: News & Media
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 2h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 040_hp
-  group: data
+  group: News & Media
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 13h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 004_zufaellig-nix-vor
-  group: html
+  group: Events
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 014_kunst_in_ar
-  group: data
+  group: Events
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 019_was_app
-  group: generic
+  group: Events
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 2h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 027_erster_freitag
-  group: data
+  group: Events
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 041_immenrode
-  group: generic
+  group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 13h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 086_liebenburg
-  group: generic
+  group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 087_langelsheim
-  group: generic
+  group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 088_braunlage
-  group: generic
+  group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 089_seesen
-  group: generic
+  group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 090_bad_harzburg
-  group: generic
+  group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 057_cvd
-  group: generic
+  group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 059_bbs
-  group: generic
+  group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 092_lewerdaele
-  group: generic
+  group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 106_ratsgymnasium
-  group: generic
+  group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 044_wiedelah
-  group: generic
+  group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 13h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 031_goslarer_geschichten
-  group: generic
+  group: Community & Volunteering
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 042_freiwilligen
-  group: freiwilligen
+  group: Community & Volunteering
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 13h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 045_naturgefahren
-  group: data
+  group: Environmental Monitoring
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 1h45m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 046_bio_stadt_goslar
-  group: html
+  group: Environmental Monitoring
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 13h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 047_bodenwasser
-  group: media
+  group: Environmental Monitoring
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 13h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 050_tschuessschule_studium
-  group: generic
+  group: Education
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 051_vhs
-  group: generic
+  group: Education
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 052_vhs_kinderuni
-  group: generic
+  group: Education
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 053_tschuessschule_praktikum
-  group: generic
+  group: Education
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 054_tschuessschule_ausbildung
-  group: generic
+  group: Education
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 032_webcams_goslar
-  group: media
+  group: Specialized
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 033_goslar24-7
-  group: media
+  group: Specialized
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 2h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 056_serviceportal
-  group: html
+  group: Specialized
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 060_defi_kataster
-  group: html
+  group: Specialized
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 080_bereitschaftsdienste
-  group: html
+  group: Specialized
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 1h45m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 070_wochenmarkt
-  group: wochenmarkt
+  group: Events
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 3h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 072_karriere
-  group: html
+  group: API Services
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 2h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 073_busflotte
-  group: data
+  group: Mobilitaet & Verkehr
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 169h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben

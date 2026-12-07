@@ -104,14 +104,28 @@ Der Ordner wird als `crawlers.c_<id>` importiert, weil `001_…` kein gültiger 
 
 ## Monitoring
 
-Jeder aktive Temporal-Crawler meldet jeden Lauf an Gatus (lokal http://localhost:8081): `up` mit Laufzeit
-oder `down` mit Fehlertyp und Meldung, sobald Temporal endgültig aufgibt. Bleibt ein Lauf ganz aus, wird der
-Endpoint nach dem Heartbeat-Intervall rot (längste Lücke im `schedule` plus 90 min).
+Gatus (lokal http://localhost:8081) zeigt pro Crawler zwei Karten, gruppiert nach seiner Kategorie:
 
-- Die Endpoints erzeugt `./scripts/generate-all.sh` in `infra/gatus/config.yaml`; nichts von Hand anlegen.
+- **`<id>`**: Jeder Lauf meldet sich per Push, `up` mit Laufzeit oder `down` mit Fehlertyp und Meldung,
+  sobald Temporal endgültig aufgibt. Bleibt ein Lauf ganz aus, wird die Karte nach dem Heartbeat-Intervall
+  rot (längste Lücke im `schedule` plus 90 min).
+- **`<id> · Ausgabe`**: Gatus ruft alle 10 min die Hauptausgabe unter `settings.monitoring.public_base_url`
+  ab (erste `expected_files`-Datei außerhalb von `ui-kit/`).
+
+Dazu kommt die Gruppe Infrastruktur (Temporal, Temporal-UI, Webserver mit Zertifikat).
+
+- Alles erzeugt `./scripts/generate-all.sh` in `infra/gatus/config.yaml`; nichts von Hand anlegen.
 - `monitor: false` in `crawlers.yaml` nimmt einen Crawler aus dem Monitoring.
 - Der Push läuft als Activity `push_status` am Ende des Laufs (Interceptor in `worker/workflows/monitor.py`);
   ein nicht erreichbares Gatus macht keinen Crawler rot.
+- **Alarm-Mails**: `GATUS_SMTP_*` und `GATUS_ALERT_TO` in `.env` (siehe `.env.example`). Ohne
+  `GATUS_SMTP_HOST` zeigt Gatus nur den Status; im Log steht dann `Ignoring provider=email`.
+  Ein fehlgeschlagener Lauf alarmiert sofort, eine nicht erreichbare Ausgabe nach drei Fehlversuchen,
+  jeweils mit Entwarnung.
+- **Aussehen**: `infra/gatus/gs-theme.css` überträgt das Design-System der Goslar App auf Gatus; die Favicons
+  sind das gekrönte G. Ankündigungen über der Liste: `settings.monitoring.announcements` in `crawlers.yaml`.
+- Kategorienamen mit Umlauten erscheinen in Gatus umschrieben („Mobilitaet“): Gatus v5.38 findet beim Push
+  keine Schlüssel mit Nicht-ASCII-Zeichen.
 
 ## Fehlersuche
 

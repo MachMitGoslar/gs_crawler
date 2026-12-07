@@ -121,9 +121,6 @@ def worker_lines(group, settings, crawlers, ghcr_prefix):
     # vertippter Name auffällt statt still einen Default zu nehmen
     if any(c.get('monitor', True) for c in crawlers):
         lines.append("      - GATUS_URL=http://gatus:8080")
-    if any(c.get('kuma_token') for c in crawlers):
-        lines.append("      - KUMA_LOGGING=true")
-        lines.append("      - KUMA_PUSH_BASE=http://monitoring:3001/api/push/")
     # Secrets einzeln durchreichen statt env_file: .env, damit andere Gruppen sie nie sehen
     for secret in secrets:
         lines.append(f"      - {secret}=${{{secret}:?{secret} fehlt (siehe .env.example)}}")

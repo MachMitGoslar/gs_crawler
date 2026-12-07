@@ -31,6 +31,13 @@ settings:
   # the Docker network.
   monitoring:
     gatus_token: "504d990f12433692f61ccf73850736c2"
+    # Gatus fetches every crawler's main output from here (endpoint "<id> · Ausgabe")
+    public_base_url: "https://crawler.goslar.app"
+    # Optional notes above the endpoints, e.g. during a planned outage:
+    # announcements:
+    #   - timestamp: 2026-12-24T08:00:00Z
+    #     type: warning          # outage, warning, information, operational
+    #     message: "Wartung am Webserver, Ausgaben kurz nicht erreichbar"
 
   # Temporal worker groups, cut by risk. Each group is its own hardened container
   # that only sees the output folders (and secrets) of its own crawlers.
@@ -274,7 +281,6 @@ crawlers:
     implementation: config
     runtime: temporal
     worker: generic
-    kuma_token: "kBuVlXpQnT3a07Rrr42bS1QrdvJOzNXc"
 
   - id: "057_cvd"
     name: "CVD Goslar Nachrichten"

@@ -3,10 +3,10 @@ Monitoring of every crawler run, as a worker interceptor around all workflows (c
 
     success                      → up, "OK, <n> Einträge", run time
     failure (Temporal gave up)   → down, "<Fehlertyp>: <Meldung>" of the step that failed
-    no run / run never ends      → nothing; Gatus and Kuma notice the missing heartbeat
+    no run / run never ends      → nothing; Gatus notices the missing heartbeat
 
 A down is sent only for the run's final failure, never for single attempts that a retry may still fix.
-Targets come from crawlers.yaml (`monitor: true` → Gatus, `kuma_token` → Kuma); other crawlers run as before.
+Every Temporal crawler reports to Gatus unless crawlers.yaml says `monitor: false`.
 """
 from datetime import timedelta
 from typing import Any

@@ -6,11 +6,11 @@ import os
 import sys
 from temporalio.worker import Worker
 
-from activities.monitor import MonitorTarget, gatus_url, kuma_enabled, kuma_push_base, push_status
+from activities.monitor import MonitorTarget, gatus_url, push_status
 from workflows import WORKFLOW_RUNNER, has_code, merge_activities, scheduled_run
 from workflows.monitor import monitor_interceptor
 from runtime.connection import connect, temporal_address
-from runtime.monitoring import gatus_key
+from runtime.monitoring import crawler_group, gatus_key
 from runtime.registry import RegistryCrawler, load_monitoring_settings, load_registry
 from runtime.health import HEALTH_CRON, HEALTH_SCHEDULE_ID, HEALTH_TASK_QUEUE, HealthCheckWorkflow, find_stale_outputs
 from runtime.scheduler import ensure_health_schedule, ensure_schedule, remove_stale_schedules
@@ -37,7 +37,7 @@ async def main() -> None:
     if not active:
         sys.exit(f"Keine aktiven Crawler in Gruppe '{group}'")
 
-    # Monitoring: every run reports up/down to Gatus (unless monitor: false) and Kuma (kuma_token), workflows/monitor.py
+    # Monitoring: every run reports up/down to Gatus (unless monitor: false), workflows/monitor.py
     targets = monitor_targets(active)
     interceptors = [monitor_interceptor(targets)] if targets else []
 
@@ -71,33 +71,25 @@ async def main() -> None:
     ]
 
     print(f"🚀 Worker group '{group}': {', '.join(c.id for c in active)}")
-    for crawler, target in targets.items():
-        print(f"📟 {crawler}: " + ", ".join(n for n, on in (("Gatus", target.gatus_key), ("Kuma", target.kuma_token)) if on))
+    if targets:
+        print(f"📟 Gatus: {len(targets)} Crawler überwacht")
     await asyncio.gather(*(w.run() for w in workers))
 
 
 def monitor_targets(active: list[RegistryCrawler]) -> dict[str, MonitorTarget]:
     """Crawler id → where its runs are reported. A crawler that should report but cannot stops the worker,
     so a missing variable shows at start instead of as silent monitoring."""
-    gatus_token = load_monitoring_settings().get("gatus_token")
+    settings, categories = load_monitoring_settings()
+    gatus_token = settings.get("gatus_token")
     if any(c.monitor for c in active):
         if not gatus_url():
             sys.exit("GATUS_URL fehlt, obwohl Crawler dieser Gruppe überwacht werden (monitor ist Standard)")
         if not gatus_token:
             sys.exit("settings.monitoring.gatus_token fehlt in crawlers.yaml")
-    if kuma_enabled() and not kuma_push_base():
-        sys.exit("KUMA_PUSH_BASE fehlt, obwohl KUMA_LOGGING=true ist")
 
-    targets = {}
-    for c in active:
-        target = MonitorTarget(
-            kuma_token=c.kuma_token if kuma_enabled() else None,
-            gatus_key=gatus_key(c.worker, c.id) if c.monitor else None,
-            gatus_token=gatus_token if c.monitor else None,
-        )
-        if target.kuma_token or target.gatus_key:
-            targets[c.id] = target
-    return targets
+    # Same key as scripts/generate-gatus.py: <category name>_<crawler id>
+    return {c.id: MonitorTarget(gatus_key(crawler_group(c.category, categories), c.id), gatus_token)
+            for c in active if c.monitor}
 
 
 async def run_health_worker() -> None:

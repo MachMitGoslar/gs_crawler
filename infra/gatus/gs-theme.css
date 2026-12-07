@@ -1,0 +1,199 @@
+/*
+ * Gatus im Look der Goslar App (Design-System-Artefakt „Goslar App“, tokens.json).
+ * Weiße Karten auf gray20, Gold für alles Antippbare, fette schwarze Überschriften in Inter, nur hell.
+ * Gatus baut auf shadcn/Tailwind: die Farben laufen über dessen HSL-Variablen, der Rest über die festen
+ * Klassen der Gatus-Oberfläche (geprüft mit v5.38.0). Kein Dollarzeichen verwenden: Gatus liest es als Umgebungsvariable.
+ * Gatus lädt diese Datei vor seinem eigenen app.css: gegen Tailwind-Klassen hilft nur !important.
+ */
+
+:root {
+  --background: 0 0% 96%;              /* gray20 #f5f5f5 */
+  --foreground: 0 0% 8%;               /* darkText #141414 */
+  --card: 0 0% 100%;                   /* surface */
+  --card-foreground: 0 0% 8%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 8%;
+  --primary: 43 100% 34%;              /* primary #ab7c00 (Gold) */
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 96%;
+  --secondary-foreground: 0 0% 8%;
+  --muted: 0 0% 96%;
+  --muted-foreground: 60 1% 37%;       /* placeholder #5e5e5d */
+  --accent: 0 0% 96%;                  /* Hover-Fläche: gray20 */
+  --accent-foreground: 0 0% 8%;
+  --destructive: 350 100% 34%;         /* error #ae001d */
+  --destructive-foreground: 0 0% 100%;
+  --border: 240 4% 90%;                /* shadowRgba auf Weiß */
+  --input: 240 18% 88%;                /* gray40 #dbdbe6 */
+  --ring: 43 100% 34%;
+  --radius: 8px;                       /* radius-8 für Felder */
+
+  --gs-hairline: rgba(188, 187, 193, 0.4);   /* shadowRgba */
+  --gs-shadow-card: 0 6px 8px rgba(188, 187, 193, 0.4);
+  --gs-gold: #ab7c00;
+  --gs-ok-bg: #d1fadf;                 /* server-status-abgeschlossen */
+  --gs-ok-text: #027a48;
+  --gs-fail-bg: #fecdca;               /* server-status-pruefung */
+  --gs-fail-text: #b42318;
+  --gs-off-bg: #ebebeb;                /* server-status-disabled */
+  --gs-off-text: #707070;
+}
+
+body {
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif !important;
+  color: #141414 !important;
+  background: #f5f5f5 !important;
+}
+
+/* Kopf: weiße Fläche mit Haarlinie, Titel fett; das Zeichen der App gehört nicht in die Oberfläche */
+header {
+  background: #fff !important;
+  backdrop-filter: none !important;
+  border-bottom: 1px solid var(--gs-hairline) !important;
+}
+header a > div:has(> img) {
+  display: none !important;
+}
+/* Unter dem Titel steht bei Gatus fest „System Monitoring Dashboard“ */
+header a p {
+  font-size: 0 !important;
+}
+header a p::after {
+  content: "Goslar App";
+  font-size: 14px;
+  line-height: 18px;
+}
+header h1 {
+  font-size: 20px !important;
+  line-height: 26px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0 !important;
+}
+header nav a {
+  color: var(--gs-gold) !important;
+  font-size: 17px !important;
+  font-weight: 500 !important;
+}
+header nav a:hover {
+  background: transparent !important;
+  color: var(--gs-gold) !important;
+  opacity: 0.7 !important;
+}
+
+/* Seitentitel wie ga-header__title */
+main h1 {
+  font-size: 34px !important;
+  line-height: 41px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0 !important;
+}
+main h1 + p {
+  color: #5e5e5d !important;
+  font-size: 14px !important;
+  line-height: 18px !important;
+}
+main button[title] svg {
+  color: var(--gs-gold) !important;
+}
+
+/* Such- und Filterleiste als Karte, Felder mit radius-8 und gray40-Rand */
+main .bg-card.rounded-lg.border {
+  border: 1px solid var(--gs-hairline) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--gs-shadow-card) !important;
+}
+main input,
+main button.border-input {
+  border-radius: 8px !important;
+  border-color: #dbdbe6 !important;
+  background: #fff !important;
+}
+main input:focus-visible {
+  box-shadow: 0 0 0 1px var(--gs-gold) !important;
+}
+
+/* Gruppen: Abschnittsüberschrift auf weiß, Inhalt auf gray20 */
+.endpoint-group {
+  border: 1px solid var(--gs-hairline) !important;
+  border-radius: 24px !important;
+  background: #fff !important;
+  box-shadow: var(--gs-shadow-card) !important;
+}
+.endpoint-group-header {
+  padding: 14px 16px !important;
+  background: #fff !important;
+  border-color: var(--gs-hairline) !important;
+}
+.endpoint-group-header:hover {
+  background: #fff !important;
+  opacity: 0.85 !important;
+}
+.endpoint-group-header h2 {
+  font-size: 20px !important;
+  line-height: 26px !important;
+  font-weight: 700 !important;
+}
+.endpoint-group-header svg {
+  color: var(--gs-gold) !important;
+}
+.endpoint-group-content {
+  background: #f5f5f5 !important;
+}
+
+/* Endpoints als Karten der App: Haarlinie, shadow-card, radius-24; Antippen senkt die Deckkraft */
+.endpoint {
+  border: 1px solid var(--gs-hairline) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--gs-shadow-card) !important;
+}
+.endpoint:hover {
+  transform: none !important;
+  opacity: 0.9 !important;
+}
+.endpoint h3 {
+  font-weight: 700 !important;
+}
+.endpoint h3 span:hover {
+  color: var(--gs-gold) !important;
+}
+
+/* Status als Pille mit Wort, Farben wie der Meldungsstatus der App */
+.endpoint .rounded-full.bg-green-500 {
+  background: var(--gs-ok-bg) !important;
+  color: var(--gs-ok-text) !important;
+  border-radius: 22px !important;
+}
+.endpoint .rounded-full.bg-red-500 {
+  background: var(--gs-fail-bg) !important;
+  color: var(--gs-fail-text) !important;
+  border-radius: 22px !important;
+}
+.endpoint .rounded-full.bg-gray-500,
+.endpoint .rounded-full.bg-yellow-500 {
+  background: var(--gs-off-bg) !important;
+  color: var(--gs-off-text) !important;
+  border-radius: 22px !important;
+}
+.endpoint .rounded-full > span.rounded-full {
+  background: currentColor !important;
+}
+
+/* Verlauf: positive Fläche, error für Fehler, gray40 für keine Daten */
+.endpoint-content .bg-green-500 {
+  background: #74c774 !important;
+}
+.endpoint-content .bg-red-500 {
+  background: #ae001d !important;
+}
+.endpoint-content .bg-gray-200 {
+  background: #dbdbe6 !important;
+}
+.endpoint-content .rounded-sm {
+  border-radius: 3px !important;
+}
+
+/* Nur ein helles Design: Umschalter ausblenden */
+button:has(svg.lucide-moon),
+button:has(svg.lucide-sun) {
+  display: none !important;
+}
