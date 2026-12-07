@@ -21,6 +21,8 @@ class RegistryCrawler:
     assets: list[str] = field(default_factory=list)
     env: dict[str, str] = field(default_factory=dict)
     secrets: list[str] = field(default_factory=list)
+    kuma_token: str | None = None   # push monitor in Uptime Kuma, see workflows/monitor.py
+    monitor: bool = True            # Gatus endpoint (infra/gatus/config.yaml), see workflows/monitor.py
 
     @property
     def schedule_id(self) -> str:
@@ -48,9 +50,18 @@ def load_registry(path: str | None = None) -> list[RegistryCrawler]:
             cron_expressions=[e.strip() for e in str(c.get("schedule", "")).split(";") if e.strip()],
             implementation=c.get("implementation", "custom"),
             expected_files=c.get("expected_files", []),
+            kuma_token=c.get("kuma_token", None),
             assets=c.get("assets", []),
             env=c.get("env", {}),
             secrets=c.get("secrets", []),
+            monitor=bool(c.get("monitor", True)),
         )
         for c in data["crawlers"]
     ]
+
+
+def load_monitoring_settings(path: str | None = None) -> dict:
+    """settings.monitoring in crawlers.yaml, e.g. gatus_token."""
+    with open(path or registry_file(), encoding="utf-8") as f:
+        data = yaml.safe_load(f)
+    return (data.get("settings") or {}).get("monitoring") or {}

@@ -102,6 +102,17 @@ Workflow-Code läuft in Temporals Sandbox und muss deterministisch sein: kein Ne
 Der Ordner wird als `crawlers.c_<id>` importiert, weil `001_…` kein gültiger Modulname ist
 (`worker/runtime/crawler_import.py`).
 
+## Monitoring
+
+Jeder aktive Temporal-Crawler meldet jeden Lauf an Gatus (lokal http://localhost:8081): `up` mit Laufzeit
+oder `down` mit Fehlertyp und Meldung, sobald Temporal endgültig aufgibt. Bleibt ein Lauf ganz aus, wird der
+Endpoint nach dem Heartbeat-Intervall rot (längste Lücke im `schedule` plus 90 min).
+
+- Die Endpoints erzeugt `./scripts/generate-all.sh` in `infra/gatus/config.yaml`; nichts von Hand anlegen.
+- `monitor: false` in `crawlers.yaml` nimmt einen Crawler aus dem Monitoring.
+- Der Push läuft als Activity `push_status` am Ende des Laufs (Interceptor in `worker/workflows/monitor.py`);
+  ein nicht erreichbares Gatus macht keinen Crawler rot.
+
 ## Fehlersuche
 
 - **Ein Lauf ist rot:** in der Temporal-UI öffnen; die Fehlermeldung nennt Crawler und Grund

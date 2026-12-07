@@ -26,6 +26,12 @@
 settings:
   ghcr_prefix: "ghcr.io/machmitgoslar/gs_crawler"
 
+  # Gatus (infra/gatus/config.yaml, from scripts/generate-gatus.py): every run of every Temporal crawler
+  # reports up/down there; `monitor: false` on a crawler leaves it out. The token only travels inside
+  # the Docker network.
+  monitoring:
+    gatus_token: "504d990f12433692f61ccf73850736c2"
+
   # Temporal worker groups, cut by risk. Each group is its own hardened container
   # that only sees the output folders (and secrets) of its own crawlers.
   #   image: base  = requests/bs4/lxml
@@ -268,6 +274,7 @@ crawlers:
     implementation: config
     runtime: temporal
     worker: generic
+    kuma_token: "kBuVlXpQnT3a07Rrr42bS1QrdvJOzNXc"
 
   - id: "057_cvd"
     name: "CVD Goslar Nachrichten"

@@ -1,7 +1,7 @@
 # TEMPLATE: Vorlage für compose.yaml. Infrastruktur hier pflegen; Worker pro Gruppe und Dienste
 # TEMPLATE: erzeugt scripts/generate-compose.py aus crawlers.yaml an den @@-Markern.
 # Projektname wie der Repo-Ordner: ein `up --remove-orphans` räumt Container früherer Versionen mit ab
-name: gs_crawler
+name: gs_temporal_crawler
 
 # Gemeinsame Härtung: kein Root, schreibgeschütztes Dateisystem, keine Capabilities.
 # Beschreibbar sind nur /tmp (tmpfs) und die gemounteten Ordner.
@@ -151,6 +151,52 @@ services:
     entrypoint: ["/bin/sh"]
     command: /scripts/create-namespace.sh
 
+  # Monitoring der Crawler-Läufe. Gatus: Konfiguration aus crawlers.yaml (scripts/generate-gatus.py),
+  # die Worker melden jeden Lauf per Push (worker/workflows/monitor.py). Uptime Kuma läuft im PoC parallel.
+  gatus:
+    <<: *hardening
+    image: ghcr.io/twin/gatus:stable
+    environment:
+      - GATUS_CONFIG_PATH=/config/config.yaml
+    networks:
+      - temporal-frontend
+    ports:
+      - 127.0.0.1:${GATUS_PORT:-8081}:8080
+    volumes:
+      - type: bind
+        source: ./infra/gatus/config.yaml
+        target: /config/config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - gatus-data:/data
+
+  monitoring:
+    <<: *hardening
+    image: louislam/uptime-kuma:2
+    container_name: uptime-kuma
+    restart: always
+    ports:
+      - "127.0.0.1:3001:3001"
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - UMASK=0022
+    networks:
+      - temporal-frontend
+    volumes:
+      - type: bind
+        source: ./kuma_data
+        target: /app/data/
+        read_only: false
+        bind:
+          create_host_path: true
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3001"]
+      interval: 30s
+      retries: 3
+      start_period: 10s
+      timeout: 5s
+
   temporal-ui:
     <<: *hardening
     image: temporalio/ui:2.49.1
@@ -160,6 +206,7 @@ services:
     environment:
       - TEMPORAL_ADDRESS=temporal:7233
       - TEMPORAL_CORS_ORIGINS=http://localhost:3000
+      - TEMPORAL_CSRF_COOKIE_INSECURE=${TEMPORAL_CSRF_COOKIE_INSECURE:-false}
     networks:
       - temporal-frontend
     ports:
@@ -167,6 +214,7 @@ services:
 
 volumes:
   postgres-data:
+  gatus-data:
   # @@VOLUMES@@
 
 networks:

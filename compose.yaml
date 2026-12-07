@@ -42,6 +42,9 @@ services:
       - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
       - REGISTRY_FILE=/app/crawlers.yaml
       - WORKER_GROUP=generic
+      - GATUS_URL=http://gatus:8080
+      - KUMA_LOGGING=true
+      - KUMA_PUSH_BASE=http://monitoring:3001/api/push/
     volumes:
       - type: bind
         source: ./crawlers.yaml
@@ -172,6 +175,7 @@ services:
       - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
       - REGISTRY_FILE=/app/crawlers.yaml
       - WORKER_GROUP=data
+      - GATUS_URL=http://gatus:8080
     volumes:
       - type: bind
         source: ./crawlers.yaml
@@ -231,6 +235,7 @@ services:
       - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
       - REGISTRY_FILE=/app/crawlers.yaml
       - WORKER_GROUP=html
+      - GATUS_URL=http://gatus:8080
     volumes:
       - type: bind
         source: ./crawlers.yaml
@@ -290,6 +295,7 @@ services:
       - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
       - REGISTRY_FILE=/app/crawlers.yaml
       - WORKER_GROUP=media
+      - GATUS_URL=http://gatus:8080
     volumes:
       - type: bind
         source: ./crawlers.yaml
@@ -335,6 +341,7 @@ services:
       - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
       - REGISTRY_FILE=/app/crawlers.yaml
       - WORKER_GROUP=freiwilligen
+      - GATUS_URL=http://gatus:8080
       - FREIWILLIGEN_AGENTUR_API_KEY=${FREIWILLIGEN_AGENTUR_API_KEY:?FREIWILLIGEN_AGENTUR_API_KEY fehlt (siehe .env.example)}
     volumes:
       - type: bind
@@ -370,6 +377,7 @@ services:
       - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
       - REGISTRY_FILE=/app/crawlers.yaml
       - WORKER_GROUP=wochenmarkt
+      - GATUS_URL=http://gatus:8080
       - WOCHENMARKT_CLIENT_ID=${WOCHENMARKT_CLIENT_ID:?WOCHENMARKT_CLIENT_ID fehlt (siehe .env.example)}
       - WOCHENMARKT_CLIENT_SECRET=${WOCHENMARKT_CLIENT_SECRET:?WOCHENMARKT_CLIENT_SECRET fehlt (siehe .env.example)}
     volumes:
@@ -525,6 +533,52 @@ services:
     entrypoint: ["/bin/sh"]
     command: /scripts/create-namespace.sh
 
+  # Monitoring der Crawler-Läufe. Gatus: Konfiguration aus crawlers.yaml (scripts/generate-gatus.py),
+  # die Worker melden jeden Lauf per Push (worker/workflows/monitor.py). Uptime Kuma läuft im PoC parallel.
+  gatus:
+    <<: *hardening
+    image: ghcr.io/twin/gatus:stable
+    environment:
+      - GATUS_CONFIG_PATH=/config/config.yaml
+    networks:
+      - temporal-frontend
+    ports:
+      - 127.0.0.1:${GATUS_PORT:-8081}:8080
+    volumes:
+      - type: bind
+        source: ./infra/gatus/config.yaml
+        target: /config/config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - gatus-data:/data
+
+  monitoring:
+    <<: *hardening
+    image: louislam/uptime-kuma:2
+    container_name: uptime-kuma
+    restart: always
+    ports:
+      - "127.0.0.1:3001:3001"
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - UMASK=0022
+    networks:
+      - temporal-frontend
+    volumes:
+      - type: bind
+        source: ./kuma_data
+        target: /app/data/
+        read_only: false
+        bind:
+          create_host_path: true
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3001"]
+      interval: 30s
+      retries: 3
+      start_period: 10s
+      timeout: 5s
+
   temporal-ui:
     <<: *hardening
     image: temporalio/ui:2.49.1
@@ -534,6 +588,7 @@ services:
     environment:
       - TEMPORAL_ADDRESS=temporal:7233
       - TEMPORAL_CORS_ORIGINS=http://localhost:3000
+      - TEMPORAL_CSRF_COOKIE_INSECURE=${TEMPORAL_CSRF_COOKIE_INSECURE:-false}
     networks:
       - temporal-frontend
     ports:
@@ -541,6 +596,7 @@ services:
 
 volumes:
   postgres-data:
+  gatus-data:
   gs_033_data:
 
 networks:

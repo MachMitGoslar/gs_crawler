@@ -1,0 +1,196 @@
+# =============================================================================
+# Gatus: ein External Endpoint pro aktivem Temporal-Crawler (außer monitor: false)
+# GENERATED FILE - Do not edit directly!
+# Edit crawlers.yaml and run: ./scripts/generate-all.sh
+# =============================================================================
+storage:
+  type: sqlite
+  path: /data/data.db
+endpoints:
+- name: temporal
+  group: infrastruktur
+  url: tcp://temporal:7233
+  interval: 1m
+  conditions:
+  - '[CONNECTED] == true'
+external-endpoints:
+- name: 001_senioren
+  group: data
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 002_gz
+  group: generic
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 2h30m
+- name: 040_hp
+  group: data
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 13h30m
+- name: 004_zufaellig-nix-vor
+  group: html
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 014_kunst_in_ar
+  group: data
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 019_was_app
+  group: generic
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 2h30m
+- name: 027_erster_freitag
+  group: data
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 041_immenrode
+  group: generic
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 13h30m
+- name: 086_liebenburg
+  group: generic
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 087_langelsheim
+  group: generic
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 088_braunlage
+  group: generic
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 089_seesen
+  group: generic
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 090_bad_harzburg
+  group: generic
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 057_cvd
+  group: generic
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 059_bbs
+  group: generic
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 092_lewerdaele
+  group: generic
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 106_ratsgymnasium
+  group: generic
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 044_wiedelah
+  group: generic
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 13h30m
+- name: 031_goslarer_geschichten
+  group: generic
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 042_freiwilligen
+  group: freiwilligen
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 13h30m
+- name: 045_naturgefahren
+  group: data
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 1h45m
+- name: 046_bio_stadt_goslar
+  group: html
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 13h30m
+- name: 047_bodenwasser
+  group: media
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 13h30m
+- name: 050_tschuessschule_studium
+  group: generic
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 051_vhs
+  group: generic
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 052_vhs_kinderuni
+  group: generic
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 053_tschuessschule_praktikum
+  group: generic
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 054_tschuessschule_ausbildung
+  group: generic
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 032_webcams_goslar
+  group: media
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 033_goslar24-7
+  group: media
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 2h30m
+- name: 056_serviceportal
+  group: html
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 060_defi_kataster
+  group: html
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+- name: 080_bereitschaftsdienste
+  group: html
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 1h45m
+- name: 070_wochenmarkt
+  group: wochenmarkt
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 3h30m
+- name: 072_karriere
+  group: html
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 2h30m
+- name: 073_busflotte
+  group: data
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 169h30m
