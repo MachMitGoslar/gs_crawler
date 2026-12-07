@@ -4,7 +4,7 @@ set -e
 
 # Configuration
 TEMPORAL_ADDRESS="${TEMPORAL_ADDRESS:-temporal:7233}"
-NAMESPACE="${NAMESPACE:-default}"
+NAMESPACE="${TEMPORAL_NAMESPACE:-default}"
 MAX_WAIT_TIME="${MAX_WAIT_TIME:-300}"
 
 echo "=== Temporal Validation Script ==="

@@ -4,7 +4,7 @@
 # Edit crawlers.yaml or infra/compose.template.yaml and run: ./scripts/generate-all.sh
 # =============================================================================
 # Projektname wie der Repo-Ordner: ein `up --remove-orphans` räumt Container früherer Versionen mit ab
-name: gs_crawler
+name: gs_temporal_crawler
 
 # Gemeinsame Härtung: kein Root, schreibgeschütztes Dateisystem, keine Capabilities.
 # Beschreibbar sind nur /tmp (tmpfs) und die gemounteten Ordner.
@@ -517,7 +517,7 @@ services:
         condition: service_healthy
     environment:
       - TEMPORAL_ADDRESS=temporal:7233
-      - DEFAULT_NAMESPACE=default
+      - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
     networks:
       - temporal-frontend
     volumes:
