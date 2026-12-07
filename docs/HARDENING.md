@@ -1,19 +1,24 @@
-# Härtung der Container und neue Routen
+# Härtung der Crawler und neue Routen
 
-Dieses Dokument beschreibt die Sicherheitsmaßnahmen rund um die Crawler-Container (Auslöser: CVE-2026-111497
+Dieses Dokument beschreibt die Sicherheitsmaßnahmen rund um die Crawler (Auslöser: CVE-2026-111497
 im Brotli-Decoder), das Deployment auf dem Server und die **geänderten öffentlichen URLs**.
+
+Seit der Umstellung auf Temporal laufen die Crawler nicht mehr als ein Container pro Crawler, sondern als
+Workflows in wenigen Worker-Containern. Die Regeln unten gelten für diese Worker genauso; was Temporal
+zusätzlich verlangt, steht unter [Temporal](#temporal).
 
 ## Was sich geändert hat
 
 | Maßnahme | Wirkung |
 |---|---|
 | Kein Browser mehr (`035_talsperren` nutzt `requests`, Selenium-/Firefox-Image entfernt) | Kein Rendering fremder Inhalte im Container, kein Brotli-Decoder auf dem Netzwerkpfad |
-| Scheduler statt cron (`scheduler.py`) | Kein Root mehr nötig, Logs direkt in `docker logs`, kein `cron`/`rsyslog` im Image |
+| Temporal-Schedules statt cron (in UTC) | Kein Root, kein `cron`/`rsyslog` im Image, Retries und jeder Lauf sichtbar in der Temporal-UI |
 | Container laufen als Hosting-User (`user: CRAWLER_UID:CRAWLER_GID`) | Dateien gehören dem Hosting-User, kein root-eigener Müll im Docroot |
 | `read_only: true`, `cap_drop: ALL`, `no-new-privileges`, `tmpfs` für `/tmp` | Ein kompromittierter Prozess kann nichts dauerhaft ablegen und keine Rechte erweitern |
-| Jeder Crawler sieht nur seinen eigenen Ordner `httpdocs/crawler/<id>` | Ein Crawler kann Ausgaben anderer Crawler nicht überschreiben |
+| Worker nach Risiko gruppiert, jeder sieht nur die Ordner `httpdocs/crawler/<id>` seiner Crawler | Ein kompromittierter Crawler erreicht nur die Ausgaben seiner Gruppe (siehe [Temporal](#temporal)) |
 | Bind-Mounts mit `create_host_path: false` | Fehlende Ordner brechen `compose up` ab, statt als root angelegt zu werden |
-| Health Monitor liest `httpdocs/crawler` nur lesend | Schreibt nur nach `httpdocs/crawler/000_health_monitor` |
+| Health Check (`health_worker`) liest `httpdocs/crawler` nur lesend | Prüft stündlich, ob alle Ausgaben frisch sind; ersetzt den Health Monitor, kein offener Port mehr |
+| Kein Brotli-Decoder im Worker-Image | Der Build bricht ab, wenn eine Abhängigkeit `brotli`/`brotlicffi` nachzieht; `curl` (zog `libbrotli`) entfernt |
 
 ## Deployment auf dem Server
 
@@ -38,9 +43,12 @@ Hinweise:
   `sudo chown -R "$(id -u):$(id -g)" httpdocs/crawler`, ausgeführt aus der Shell des Hosting-Users.
   Erst danach `init-output-dirs.sh` ausführen und die gehärteten Container starten.
 - Alte Dateien im Wurzelverzeichnis (flache Pfade) werden nicht mehr geschrieben und können nach der Umstellung entfernt werden.
-- Die SQLite-Datenbank von `033_goslar24-7` liegt im Volume `gs_033_data`. Der bisherige Verlauf im alten Container
-  wird nicht übernommen, die GIFs füllen sich innerhalb weniger Stunden wieder.
-- Zeiten im Scheduler gelten in UTC (wie vorher bei cron). Der Takt steht pro Crawler als `ENV SCHEDULE` im Dockerfile.
+- Die SQLite-Datenbank von `033_goslar24-7` liegt im Volume `gs_033_data` des Temporal-Stacks (nur im Worker `media`).
+  Der Verlauf aus dem alten Container wird nicht übernommen, die GIFs füllen sich innerhalb weniger Stunden wieder.
+- Zeiten gelten in UTC (wie vorher bei cron). Der Takt steht pro Crawler als `schedule` in `crawlers.yaml`;
+  die Worker übernehmen ihn bei jedem Start in ihre Temporal-Schedules.
+- `.env` braucht zusätzlich `POSTGRES_USER`/`POSTGRES_PASSWORD` und die Secrets der Crawler (Vorlage: `.env.example`);
+  fehlt eines, bricht `compose up` ab.
 - Läuft Docker rootless oder mit Podman, entfällt das Mapping der UID, `CRAWLER_UID` muss dann zum Container-User passen.
 
 ## nginx in Plesk (zweite Schicht)
@@ -76,7 +84,9 @@ Jeder Crawler liegt jetzt unter `/crawler/<id>/`. Dateinamen bleiben gleich, nur
 Alt-Pfade werden nicht mehr beschrieben; Konsumenten (Apps, Verlinkungen) müssen auf die neuen Pfade umgestellt werden.
 Die URLs **innerhalb** der erzeugten JSON-Dateien (`image_url`, `call_to_action_url`) zeigen bereits auf die neuen Pfade.
 
-Zusätzlich neu: `/crawler/000_health_monitor/000-health-status.json` (vorher `/crawler/000-health-status.json`).
+Der Health Monitor ist entfallen; `/crawler/000_health_monitor/000-health-status.json` wird nicht mehr geschrieben
+und kann entfernt werden. 031 schreibt jetzt `031-goslarer_geschichten_card.json` und `..._index.json`
+statt `031-goslarer_geschichten.json`; 019 zusätzlich `019_was_app_alle.json`.
 
 Der Crawler `060_defi_kataster` liegt jetzt unter `/crawler/060_defi_kataster/` (vorher `/crawler/defi-kataster/` und
 als Kopie unter `/crawler/060_defi_kataster/`), `070_wochenmarkt` unter `/crawler/070_wochenmarkt/` (vorher `wochenmaerkte/`),
@@ -167,3 +177,49 @@ als Kopie unter `/crawler/060_defi_kataster/`), `070_wochenmarkt` unter `/crawle
 | `072_karriere` | `/crawler/jobs.js` | `/crawler/072_karriere/jobs.js` |
 | `073_busflotte` | `/crawler/busflotte/073_busflotte_card.json` | `/crawler/073_busflotte/073_busflotte_card.json` |
 | `073_busflotte` | `/crawler/busflotte/073_busflotte_alle.json` | `/crawler/073_busflotte/073_busflotte_alle.json` |
+
+## Temporal
+
+### Worker nach Risiko
+
+| Worker | Crawler | Warum getrennt |
+|---|---|---|
+| `generic` | alle Config-Crawler (`crawlers/<id>/config.yaml`) | Keine eigene Logik, nur deklarative Selektoren, nur JSON |
+| `data` | 001, 014, 027, 040, 045, 073 | Eigener Code, aber nur JSON/XML-Ausgabe |
+| `html` | 004, 046, 056, 060, 072, 080 | Schreiben HTML/JS ins Docroot: kompromittiert wäre das Stored XSS auf der Domain |
+| `media` | 032, 033, 047 (035 pausiert) | Dekodieren fremde Bilder (Pillow); eigenes Image, nur hier liegt der Decoder |
+| `freiwilligen` | 042 | Einziger mit `FREIWILLIGEN_AGENTUR_API_KEY` |
+| `wochenmarkt` | 070 | Einziger mit `WOCHENMARKT_CLIENT_ID`/`_SECRET` |
+| `health_worker` | – | Liest alle Ausgaben nur lesend, kein Secret |
+
+Jeder Worker läuft mit derselben Härtung wie bisher die Crawler-Container und sieht nur die Ordner seiner
+Crawler. Die Gruppen stehen in `crawlers.yaml` (`settings.temporal_workers`, pro Crawler `worker:`),
+`scripts/generate-compose.py` erzeugt daraus `compose.yaml`.
+
+### Netze
+
+- `temporal-backend` (`internal: true`): Postgres, Temporal-Server, Schema-Setup. Kein Internet, keine Worker.
+- `temporal-frontend`: Temporal-Server, UI, Worker. Die Worker erreichen Temporal und das Internet, aber nicht Postgres.
+- Temporal-API (7233) und UI (8080) sind nur an `127.0.0.1` gebunden. Die UI hat keinen Login: nur per SSH-Tunnel
+  nutzen (`ssh -L 8080:127.0.0.1:8080 <server>`), nicht über den Webserver veröffentlichen.
+
+### Secrets
+
+- Jeder Worker bekommt nur seine eigenen Secrets einzeln, nicht die ganze `.env`.
+- Im Workflow stehen nur die **Namen** der Secrets (`Fetch(secret_params=…, secret_form=…)`); die Werte liest
+  die gemeinsame HTTP-Activity aus der Umgebung des Workers und schwärzt sie (`***`) in jeder Fehlermeldung
+  (042 schickt seinen Key als Query-Parameter, Fehlermeldungen von requests enthalten die URL). Werte landen so
+  nicht in der Temporal-History (Postgres) und nicht in der UI.
+- Abgeleitete Geheimnisse wie das OAuth-Token von 070 verlassen die Activity nicht, in der sie entstehen:
+  Token holen und damit abrufen ist ein Schritt.
+- Alle Abrufe laufen mit Zertifikatsprüfung; die früheren Rückfälle ohne TLS-Prüfung (072, 080) sind entfernt.
+- Text aus Quellen, den Dritte pflegen (Händler, Arbeitgeber, Vereine), wird escaped, bevor er in HTML landet
+  (`render_template`, 070-Detailtexte); SVG-Logos von Arbeitgebern werden nicht übernommen (072).
+
+### Überwachung
+
+- Jeder Lauf ist in der Temporal-UI sichtbar. Läufe ohne Ausgabe (Skript endet mit Exit 0, schreibt aber nichts;
+  Config-Crawler mit 0 Einträgen) sind rot statt still grün.
+- Der Schedule `health-check` prüft stündlich, ob jede erwartete Datei jünger ist als zweimal ihr Takt plus
+  30 Minuten. Das fängt auch einen ausgefallenen Worker ab, bei dem gar kein Lauf rot wird.
+- Eine Benachrichtigung bei roten Läufen gibt es noch nicht; bis dahin die UI bzw. den Daily Health Check der CI ansehen.

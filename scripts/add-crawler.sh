@@ -56,21 +56,14 @@ IMG_SELECTOR="${IMG_SELECTOR:-img}"
 read -p "Link selector [a]: " LINK_SELECTOR
 LINK_SELECTOR="${LINK_SELECTOR:-a}"
 
-# Select type
-echo ""
-echo "Config location:"
-echo "  1) simple (standard BeautifulSoup scrapers)"
-echo "  2) tschuessschule (nested structure)"
-read -p "Select [1]: " CONFIG_TYPE
-CONFIG_TYPE="${CONFIG_TYPE:-1}"
-
-if [ "$CONFIG_TYPE" == "1" ]; then
-    CONFIG_DIR="$PROJECT_ROOT/crawler_configs/simple"
-else
-    CONFIG_DIR="$PROJECT_ROOT/crawler_configs/tschuessschule"
+# Every crawler has its own folder crawlers/<id>/ (nested pages: set `type: nested`, see docs/crawler-config.md)
+CONFIG_DIR="$PROJECT_ROOT/crawlers/${CRAWLER_ID}"
+if [ -e "$CONFIG_DIR" ]; then
+    echo "❌ $CONFIG_DIR existiert bereits" >&2
+    exit 1
 fi
-
-CONFIG_FILE="$CONFIG_DIR/${CRAWLER_ID}.yaml"
+mkdir -p "$CONFIG_DIR"
+CONFIG_FILE="$CONFIG_DIR/config.yaml"
 
 # Generate config file
 cat > "$CONFIG_FILE" << EOF
@@ -120,5 +113,18 @@ EOF
 echo ""
 echo "Created config file: $CONFIG_FILE"
 echo ""
+echo "Add it to crawlers.yaml (then run ./scripts/generate-all.sh):"
+echo ""
+echo "  - id: \"$CRAWLER_ID\""
+echo "    name: \"...\""
+echo "    category: news"
+echo "    schedule: \"$CRAWLER_SCHEDULE\""
+echo "    expected_files:"
+echo "      - \"$CRAWLER_ID/$CRAWLER_ID.json\""
+echo "      - \"$CRAWLER_ID/$CRAWLER_ID-alle.json\""
+echo "    implementation: config"
+echo "    runtime: temporal"
+echo "    worker: generic"
+echo ""
 echo "Test it with:"
-echo "  ./scripts/test-scraper-local.sh $CRAWLER_ID"
+echo "  python3 scripts/test-crawler.py $CRAWLER_ID"

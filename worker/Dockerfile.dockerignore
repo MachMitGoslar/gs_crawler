@@ -1,0 +1,12 @@
+# Build-Kontext ist der Repo-Root: nur Worker und Crawler hinein, ohne lokale Reste
+*
+!worker/
+!crawlers/
+worker/env/
+worker/.venv*/
+worker/output/
+crawlers/**/.venv/
+crawlers/**/output/
+crawlers/**/*.db
+**/__pycache__/
+**/*.pyc
