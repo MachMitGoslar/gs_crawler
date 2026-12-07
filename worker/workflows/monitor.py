@@ -33,10 +33,16 @@ def crawler_id(workflow_id: str) -> str:
     return workflow_id.split(RUN_SUFFIX, 1)[0]
 
 
-def describe(error: BaseException) -> str:
-    """The reason behind the failed step: ActivityError only says which activity failed, its cause says why."""
+def root_cause(error: BaseException) -> BaseException:
+    """ActivityError/ChildWorkflowError only say which step failed, their cause says why."""
     while isinstance(error, (ActivityError, ChildWorkflowError)) and error.cause:
         error = error.cause
+    return error
+
+
+def describe(error: BaseException) -> str:
+    """The reason behind the failed step."""
+    error = root_cause(error)
     kind = error.type if isinstance(error, ApplicationError) and error.type else type(error).__name__
     text = error.message if isinstance(error, FailureError) else str(error)
     return f"{kind}: {text}"
@@ -64,6 +70,8 @@ def monitor_interceptor(targets: dict[str, MonitorTarget]) -> Interceptor:
                 raise   # cancelled in the UI: no verdict on the crawler
             except FailureError as e:
                 # Only FailureError fails the run; anything else is a workflow task failure that Temporal retries
+                if isinstance(root_cause(e), CancelledError):
+                    raise   # cancelled while a step was running: arrives wrapped in ActivityError
                 await self._push(StatusPush(crawler, target, False, describe(e), self._ms(started)))
                 raise
             await self._push(StatusPush(crawler, target, True, success(result), self._ms(started)))
