@@ -39,13 +39,16 @@ CHECK_ALERT = {"type": "email", "failure-threshold": 3, "success-threshold": 2, 
                "description": "Nicht erreichbar"}
 
 # Mail settings from the environment, written as text: Gatus replaces ${...} before reading the YAML, so the
-# port stays a number. Without GATUS_SMTP_HOST Gatus cannot send; see docs/CONTRIBUTING.md (Monitoring).
+# port stays a number. Username and password are literal blocks, so quotes or backslashes in them neither
+# break the YAML nor change the value. Without GATUS_SMTP_HOST Gatus cannot send; see docs/CONTRIBUTING.md.
 ALERTING = """\
 alerting:
   email:
     from: "${GATUS_SMTP_FROM}"
-    username: "${GATUS_SMTP_USERNAME}"
-    password: "${GATUS_SMTP_PASSWORD}"
+    username: |-
+      ${GATUS_SMTP_USERNAME}
+    password: |-
+      ${GATUS_SMTP_PASSWORD}
     host: "${GATUS_SMTP_HOST}"
     port: ${GATUS_SMTP_PORT}
     to: "${GATUS_ALERT_TO}"

@@ -19,11 +19,14 @@ from temporalio.worker import ExecuteWorkflowInput, Interceptor, WorkflowInbound
 with workflow.unsafe.imports_passed_through():
     from activities.monitor import MonitorTarget, StatusPush, push_status
 
-# push_status never raises; the retry only covers a worker dying mid-push
-PUSH = {
-    "start_to_close_timeout": timedelta(seconds=30),
-    "retry_policy": RetryPolicy(maximum_attempts=2, initial_interval=timedelta(seconds=2)),
-}
+# push_status never raises (HTTP timeout 10 s); the retry only covers a worker dying mid-push
+PUSH_ATTEMPT = timedelta(seconds=15)
+PUSH_RETRY = RetryPolicy(maximum_attempts=2, initial_interval=timedelta(seconds=2))
+# The push counts against the run's timeout (runtime/scheduler.py); it gets at most this much, minus a
+# reserve for completing the workflow, so a slow Gatus can never time out a successful run
+PUSH_BUDGET = timedelta(seconds=35)
+PUSH_RESERVE = timedelta(seconds=5)
+PUSH_MINIMUM = timedelta(seconds=5)
 
 # Workflow id of a scheduled run: <crawler id>-scheduled-run-<time> (runtime/scheduler.py)
 RUN_SUFFIX = "-scheduled-run"
@@ -46,6 +49,17 @@ def describe(error: BaseException) -> str:
     kind = error.type if isinstance(error, ApplicationError) and error.type else type(error).__name__
     text = error.message if isinstance(error, FailureError) else str(error)
     return f"{kind}: {text}"
+
+
+def time_left() -> timedelta | None:
+    """Until the earliest of the run's execution and run timeout; None if it has neither."""
+    info = workflow.info()
+    deadlines = []
+    if info.execution_timeout and info.workflow_start_time:
+        deadlines.append(info.workflow_start_time + info.execution_timeout)
+    if info.run_timeout and info.start_time:
+        deadlines.append(info.start_time + info.run_timeout)
+    return min(deadlines) - workflow.now() if deadlines else None
 
 
 def success(result: Any) -> str:
@@ -83,8 +97,22 @@ def monitor_interceptor(targets: dict[str, MonitorTarget]) -> Interceptor:
 
         @staticmethod
         async def _push(push: StatusPush) -> None:
+            budget = PUSH_BUDGET
+            left = time_left()
+            if left is not None:
+                budget = min(budget, left - PUSH_RESERVE)
+                if budget < PUSH_MINIMUM:
+                    # Gatus turns the card red once the heartbeat runs out
+                    workflow.logger.warning(f"{push.crawler_id}: Monitoring-Push ausgelassen, Lauf-Timeout zu nah")
+                    return
             try:
-                await workflow.execute_activity(push_status, push, **PUSH)
+                # schedule_to_close bounds waiting in the queue and all attempts together
+                await workflow.execute_activity(
+                    push_status, push,
+                    schedule_to_close_timeout=budget,
+                    start_to_close_timeout=min(PUSH_ATTEMPT, budget),
+                    retry_policy=PUSH_RETRY,
+                )
             except ActivityError as e:
                 # Monitoring must never change the run's result
                 workflow.logger.warning(f"{push.crawler_id}: Monitoring-Push fehlgeschlagen: {describe(e)}")

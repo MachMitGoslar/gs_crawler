@@ -107,8 +107,10 @@ Der Ordner wird als `crawlers.c_<id>` importiert, weil `001_…` kein gültiger 
 Gatus (lokal http://localhost:8081) zeigt pro Crawler zwei Karten, gruppiert nach seiner Kategorie:
 
 - **`<id>`**: Jeder Lauf meldet sich per Push, `up` mit Laufzeit oder `down` mit Fehlertyp und Meldung,
-  sobald Temporal endgültig aufgibt. Bleibt ein Lauf ganz aus, wird die Karte nach dem Heartbeat-Intervall
-  rot (längste Lücke im `schedule` plus 90 min).
+  sobald Temporal endgültig aufgibt. Bleibt ein Lauf ganz aus, wird die Karte rot, sobald seit dem letzten
+  Push mehr als das Heartbeat-Intervall vergangen ist (längste Lücke im `schedule` plus 90 min). Gatus prüft
+  das aber nur einmal pro Intervall, gezählt ab seinem Start: Ein ausgebliebener Lauf fällt nach einem bis
+  zwei Intervallen auf, bei wöchentlichen Crawlern also erst nach bis zu zwei Wochen.
 - **`<id> · Ausgabe`**: Gatus ruft alle 10 min die Hauptausgabe unter `settings.monitoring.public_base_url`
   ab (erste `expected_files`-Datei außerhalb von `ui-kit/`).
 
