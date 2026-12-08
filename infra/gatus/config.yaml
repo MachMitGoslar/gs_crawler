@@ -362,6 +362,19 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
+- name: 055_kulturkraftwerk · Ausgabe
+  group: Events
+  url: https://crawler.goslar.app/crawler/055_kulturkraftwerk/055_kulturkraftwerk.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
 - name: 041_immenrode · Ausgabe
   group: Local Communities
   url: https://crawler.goslar.app/crawler/041_immenrode/041_immenrode.json
@@ -807,6 +820,17 @@ external-endpoints:
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
 - name: 027_erster_freitag
+  group: Events
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 055_kulturkraftwerk
   group: Events
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:

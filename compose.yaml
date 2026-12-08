@@ -207,6 +207,11 @@ services:
         bind:
           create_host_path: false
       - type: bind
+        source: ./httpdocs/crawler/055_kulturkraftwerk
+        target: /app/output/055_kulturkraftwerk
+        bind:
+          create_host_path: false
+      - type: bind
         source: ./httpdocs/crawler/073_busflotte
         target: /app/output/073_busflotte
         bind:

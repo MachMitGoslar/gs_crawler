@@ -198,6 +198,20 @@ crawlers:
     runtime: temporal
     worker: data
 
+  - id: "055_kulturkraftwerk"
+    name: "Kulturkraftwerk HarzEnergie"
+    category: events
+    type: "Event Crawler"
+    source: "https://www.kulturkraftwerk-harzenergie.de/spielplan-kulturkraftwerk/"
+    schedule: "0 9 * * *"
+    schedule_human: "Täglich 09:00"
+    expected_files:
+      - "055_kulturkraftwerk/055_kulturkraftwerk.json"
+      - "055_kulturkraftwerk/055_kulturkraftwerk_alle.json"
+    implementation: custom
+    runtime: temporal
+    worker: data
+
   # === LOCAL COMMUNITIES ===
   - id: "041_immenrode"
     name: "Immenrode News"
