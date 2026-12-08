@@ -26,6 +26,19 @@
 settings:
   ghcr_prefix: "ghcr.io/machmitgoslar/gs_crawler"
 
+  # Gatus (infra/gatus/config.yaml, from scripts/generate-gatus.py): every run of every Temporal crawler
+  # reports up/down there; `monitor: false` on a crawler leaves it out. The token only travels inside
+  # the Docker network.
+  monitoring:
+    gatus_token: "504d990f12433692f61ccf73850736c2"
+    # Gatus fetches every crawler's main output from here (endpoint "<id> · Ausgabe")
+    public_base_url: "https://crawler.goslar.app"
+    # Optional notes above the endpoints, e.g. during a planned outage:
+    # announcements:
+    #   - timestamp: 2026-12-24T08:00:00Z
+    #     type: warning          # outage, warning, information, operational
+    #     message: "Wartung am Webserver, Ausgaben kurz nicht erreichbar"
+
   # Temporal worker groups, cut by risk. Each group is its own hardened container
   # that only sees the output folders (and secrets) of its own crawlers.
   #   image: base  = requests/bs4/lxml
@@ -181,6 +194,20 @@ crawlers:
     schedule_human: "Täglich 09:00"
     expected_files:
       - "027_erster_freitag/027-erster-freitag.json"
+    implementation: custom
+    runtime: temporal
+    worker: data
+
+  - id: "055_kulturkraftwerk"
+    name: "Kulturkraftwerk HarzEnergie"
+    category: events
+    type: "Event Crawler"
+    source: "https://www.kulturkraftwerk-harzenergie.de/spielplan-kulturkraftwerk/"
+    schedule: "0 9 * * *"
+    schedule_human: "Täglich 09:00"
+    expected_files:
+      - "055_kulturkraftwerk/055_kulturkraftwerk.json"
+      - "055_kulturkraftwerk/055_kulturkraftwerk_alle.json"
     implementation: custom
     runtime: temporal
     worker: data

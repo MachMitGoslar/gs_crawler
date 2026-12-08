@@ -21,6 +21,8 @@ class RegistryCrawler:
     assets: list[str] = field(default_factory=list)
     env: dict[str, str] = field(default_factory=dict)
     secrets: list[str] = field(default_factory=list)
+    category: str | None = None     # key in categories:, Gatus groups by its name
+    monitor: bool = True            # Gatus endpoint (infra/gatus/config.yaml), see workflows/monitor.py
 
     @property
     def schedule_id(self) -> str:
@@ -51,6 +53,15 @@ def load_registry(path: str | None = None) -> list[RegistryCrawler]:
             assets=c.get("assets", []),
             env=c.get("env", {}),
             secrets=c.get("secrets", []),
+            category=c.get("category"),
+            monitor=bool(c.get("monitor", True)),
         )
         for c in data["crawlers"]
     ]
+
+
+def load_monitoring_settings(path: str | None = None) -> tuple[dict, dict]:
+    """settings.monitoring (e.g. gatus_token) and categories from crawlers.yaml."""
+    with open(path or registry_file(), encoding="utf-8") as f:
+        data = yaml.safe_load(f)
+    return (data.get("settings") or {}).get("monitoring") or {}, data.get("categories") or {}

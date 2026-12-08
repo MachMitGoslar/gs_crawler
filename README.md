@@ -25,7 +25,7 @@ To add/modify a crawler:
 3. Commit the changes
 
 <!-- CRAWLER_TABLE_START -->
-**Total Crawlers:** 39 (19 custom containers, 20 config-driven)
+**Total Crawlers:** 40 (20 custom containers, 20 config-driven)
 
 ### News & Media
 _Local news sources and media outlets_
@@ -45,6 +45,7 @@ _Event calendars and activities_
 | 014_kunst_in_ar | Kunst in AR | Event Crawler | Täglich 08:00 | `014_kunst_in_ar/017-kunst-in-ar-single.json` |
 | 019_was_app | WasApp Community | Community Feed | Stündlich | `019_was_app/019_was_app.json, 019_was_app/019_w...` |
 | 027_erster_freitag | Erster Freitag Events | Event Crawler | Täglich 09:00 | `027_erster_freitag/027-erster-freitag.json` |
+| 055_kulturkraftwerk | Kulturkraftwerk HarzEnergie | Event Crawler | Täglich 09:00 | `055_kulturkraftwerk/055_kulturkraftwerk.json, 0...` |
 | 070_wochenmarkt | Wochenmarkt Goslar | Market Crawler | Alle 2 Stunden | `070_wochenmarkt/070_wochenmarkt_card.json, 070_...` |
 
 ### Local Communities

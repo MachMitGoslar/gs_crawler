@@ -48,3 +48,8 @@ raw_scripts/
 
 # Claude Code local state
 .claude
+
+.ssh/
+
+# Daten von Uptime Kuma (Monitore, Verlauf)
+kuma_data/

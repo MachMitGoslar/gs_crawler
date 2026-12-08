@@ -1,7 +1,7 @@
 # TEMPLATE: Vorlage für compose.yaml. Infrastruktur hier pflegen; Worker pro Gruppe und Dienste
 # TEMPLATE: erzeugt scripts/generate-compose.py aus crawlers.yaml an den @@-Markern.
 # Projektname wie der Repo-Ordner: ein `up --remove-orphans` räumt Container früherer Versionen mit ab
-name: gs_crawler
+name: gs_temporal_crawler
 
 # Gemeinsame Härtung: kein Root, schreibgeschütztes Dateisystem, keine Capabilities.
 # Beschreibbar sind nur /tmp (tmpfs) und die gemounteten Ordner.
@@ -143,13 +143,40 @@ services:
         condition: service_healthy
     environment:
       - TEMPORAL_ADDRESS=temporal:7233
-      - DEFAULT_NAMESPACE=default
+      - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
     networks:
       - temporal-frontend
     volumes:
       - ./infra/temporal/scripts:/scripts:ro
     entrypoint: ["/bin/sh"]
     command: /scripts/create-namespace.sh
+
+  # Monitoring der Crawler-Läufe. Gatus: Konfiguration aus crawlers.yaml (scripts/generate-gatus.py),
+  # die Worker melden jeden Lauf per Push (worker/workflows/monitor.py).
+  gatus:
+    <<: *hardening
+    image: ghcr.io/twin/gatus:v5.38.0
+    environment:
+      - GATUS_CONFIG_PATH=/config/config.yaml
+      # Alarm-Mails (siehe .env.example); ohne GATUS_SMTP_HOST verschickt Gatus nichts
+      - GATUS_SMTP_HOST=${GATUS_SMTP_HOST:-}
+      - GATUS_SMTP_PORT=${GATUS_SMTP_PORT:-587}
+      - GATUS_SMTP_USERNAME=${GATUS_SMTP_USERNAME:-}
+      - GATUS_SMTP_PASSWORD=${GATUS_SMTP_PASSWORD:-}
+      - GATUS_SMTP_FROM=${GATUS_SMTP_FROM:-}
+      - GATUS_ALERT_TO=${GATUS_ALERT_TO:-}
+    networks:
+      - temporal-frontend
+    ports:
+      - 127.0.0.1:${GATUS_PORT:-8081}:8080
+    volumes:
+      - type: bind
+        source: ./infra/gatus/config.yaml
+        target: /config/config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - gatus-data:/data
 
   temporal-ui:
     <<: *hardening
@@ -160,6 +187,7 @@ services:
     environment:
       - TEMPORAL_ADDRESS=temporal:7233
       - TEMPORAL_CORS_ORIGINS=http://localhost:3000
+      - TEMPORAL_CSRF_COOKIE_INSECURE=${TEMPORAL_CSRF_COOKIE_INSECURE:-false}
     networks:
       - temporal-frontend
     ports:
@@ -167,6 +195,7 @@ services:
 
 volumes:
   postgres-data:
+  gatus-data:
   # @@VOLUMES@@
 
 networks:

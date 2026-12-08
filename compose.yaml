@@ -4,7 +4,7 @@
 # Edit crawlers.yaml or infra/compose.template.yaml and run: ./scripts/generate-all.sh
 # =============================================================================
 # Projektname wie der Repo-Ordner: ein `up --remove-orphans` räumt Container früherer Versionen mit ab
-name: gs_crawler
+name: gs_temporal_crawler
 
 # Gemeinsame Härtung: kein Root, schreibgeschütztes Dateisystem, keine Capabilities.
 # Beschreibbar sind nur /tmp (tmpfs) und die gemounteten Ordner.
@@ -42,6 +42,7 @@ services:
       - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
       - REGISTRY_FILE=/app/crawlers.yaml
       - WORKER_GROUP=generic
+      - GATUS_URL=http://gatus:8080
     volumes:
       - type: bind
         source: ./crawlers.yaml
@@ -172,6 +173,7 @@ services:
       - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
       - REGISTRY_FILE=/app/crawlers.yaml
       - WORKER_GROUP=data
+      - GATUS_URL=http://gatus:8080
     volumes:
       - type: bind
         source: ./crawlers.yaml
@@ -205,6 +207,11 @@ services:
         bind:
           create_host_path: false
       - type: bind
+        source: ./httpdocs/crawler/055_kulturkraftwerk
+        target: /app/output/055_kulturkraftwerk
+        bind:
+          create_host_path: false
+      - type: bind
         source: ./httpdocs/crawler/073_busflotte
         target: /app/output/073_busflotte
         bind:
@@ -231,6 +238,7 @@ services:
       - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
       - REGISTRY_FILE=/app/crawlers.yaml
       - WORKER_GROUP=html
+      - GATUS_URL=http://gatus:8080
     volumes:
       - type: bind
         source: ./crawlers.yaml
@@ -290,6 +298,7 @@ services:
       - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
       - REGISTRY_FILE=/app/crawlers.yaml
       - WORKER_GROUP=media
+      - GATUS_URL=http://gatus:8080
     volumes:
       - type: bind
         source: ./crawlers.yaml
@@ -335,6 +344,7 @@ services:
       - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
       - REGISTRY_FILE=/app/crawlers.yaml
       - WORKER_GROUP=freiwilligen
+      - GATUS_URL=http://gatus:8080
       - FREIWILLIGEN_AGENTUR_API_KEY=${FREIWILLIGEN_AGENTUR_API_KEY:?FREIWILLIGEN_AGENTUR_API_KEY fehlt (siehe .env.example)}
     volumes:
       - type: bind
@@ -370,6 +380,7 @@ services:
       - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
       - REGISTRY_FILE=/app/crawlers.yaml
       - WORKER_GROUP=wochenmarkt
+      - GATUS_URL=http://gatus:8080
       - WOCHENMARKT_CLIENT_ID=${WOCHENMARKT_CLIENT_ID:?WOCHENMARKT_CLIENT_ID fehlt (siehe .env.example)}
       - WOCHENMARKT_CLIENT_SECRET=${WOCHENMARKT_CLIENT_SECRET:?WOCHENMARKT_CLIENT_SECRET fehlt (siehe .env.example)}
     volumes:
@@ -517,13 +528,40 @@ services:
         condition: service_healthy
     environment:
       - TEMPORAL_ADDRESS=temporal:7233
-      - DEFAULT_NAMESPACE=default
+      - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
     networks:
       - temporal-frontend
     volumes:
       - ./infra/temporal/scripts:/scripts:ro
     entrypoint: ["/bin/sh"]
     command: /scripts/create-namespace.sh
+
+  # Monitoring der Crawler-Läufe. Gatus: Konfiguration aus crawlers.yaml (scripts/generate-gatus.py),
+  # die Worker melden jeden Lauf per Push (worker/workflows/monitor.py).
+  gatus:
+    <<: *hardening
+    image: ghcr.io/twin/gatus:v5.38.0
+    environment:
+      - GATUS_CONFIG_PATH=/config/config.yaml
+      # Alarm-Mails (siehe .env.example); ohne GATUS_SMTP_HOST verschickt Gatus nichts
+      - GATUS_SMTP_HOST=${GATUS_SMTP_HOST:-}
+      - GATUS_SMTP_PORT=${GATUS_SMTP_PORT:-587}
+      - GATUS_SMTP_USERNAME=${GATUS_SMTP_USERNAME:-}
+      - GATUS_SMTP_PASSWORD=${GATUS_SMTP_PASSWORD:-}
+      - GATUS_SMTP_FROM=${GATUS_SMTP_FROM:-}
+      - GATUS_ALERT_TO=${GATUS_ALERT_TO:-}
+    networks:
+      - temporal-frontend
+    ports:
+      - 127.0.0.1:${GATUS_PORT:-8081}:8080
+    volumes:
+      - type: bind
+        source: ./infra/gatus/config.yaml
+        target: /config/config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - gatus-data:/data
 
   temporal-ui:
     <<: *hardening
@@ -534,6 +572,7 @@ services:
     environment:
       - TEMPORAL_ADDRESS=temporal:7233
       - TEMPORAL_CORS_ORIGINS=http://localhost:3000
+      - TEMPORAL_CSRF_COOKIE_INSECURE=${TEMPORAL_CSRF_COOKIE_INSECURE:-false}
     networks:
       - temporal-frontend
     ports:
@@ -541,6 +580,7 @@ services:
 
 volumes:
   postgres-data:
+  gatus-data:
   gs_033_data:
 
 networks:

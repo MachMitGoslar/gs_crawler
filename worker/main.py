@@ -6,9 +6,12 @@ import os
 import sys
 from temporalio.worker import Worker
 
-from workflows import WORKFLOW_RUNNER, has_code, scheduled_run
+from activities.monitor import MonitorTarget, gatus_url, push_status
+from workflows import WORKFLOW_RUNNER, has_code, merge_activities, scheduled_run
+from workflows.monitor import monitor_interceptor
 from runtime.connection import connect, temporal_address
-from runtime.registry import load_registry
+from runtime.monitoring import crawler_group, gatus_key
+from runtime.registry import RegistryCrawler, load_monitoring_settings, load_registry
 from runtime.health import HEALTH_CRON, HEALTH_SCHEDULE_ID, HEALTH_TASK_QUEUE, HealthCheckWorkflow, find_stale_outputs
 from runtime.scheduler import ensure_health_schedule, ensure_schedule, remove_stale_schedules
 
@@ -34,6 +37,10 @@ async def main() -> None:
     if not active:
         sys.exit(f"Keine aktiven Crawler in Gruppe '{group}'")
 
+    # Monitoring: every run reports up/down to Gatus (unless monitor: false), workflows/monitor.py
+    targets = monitor_targets(active)
+    interceptors = [monitor_interceptor(targets)] if targets else []
+
     logging.info(f"Connecting to temporal instance at {temporal_address()}")
     client = await connect()
 
@@ -53,9 +60,10 @@ async def main() -> None:
             client,
             task_queue=task_queue,
             workflows=[entry["workflow_class"]],
-            activities=entry["activities"],
+            activities=merge_activities(task_queue, entry["activities"], [push_status] if targets else []),
             activity_executor=executor,
             workflow_runner=WORKFLOW_RUNNER,
+            interceptors=interceptors,
             # Caps parallel requests per queue, e.g. when many configs start at the same minute
             max_concurrent_activities=int(os.getenv("MAX_CONCURRENT_ACTIVITIES", "4")),
         )
@@ -63,7 +71,25 @@ async def main() -> None:
     ]
 
     print(f"🚀 Worker group '{group}': {', '.join(c.id for c in active)}")
+    if targets:
+        print(f"📟 Gatus: {len(targets)} Crawler überwacht")
     await asyncio.gather(*(w.run() for w in workers))
+
+
+def monitor_targets(active: list[RegistryCrawler]) -> dict[str, MonitorTarget]:
+    """Crawler id → where its runs are reported. A crawler that should report but cannot stops the worker,
+    so a missing variable shows at start instead of as silent monitoring."""
+    settings, categories = load_monitoring_settings()
+    gatus_token = settings.get("gatus_token")
+    if any(c.monitor for c in active):
+        if not gatus_url():
+            sys.exit("GATUS_URL fehlt, obwohl Crawler dieser Gruppe überwacht werden (monitor ist Standard)")
+        if not gatus_token:
+            sys.exit("settings.monitoring.gatus_token fehlt in crawlers.yaml")
+
+    # Same key as scripts/generate-gatus.py: <category name>_<crawler id>
+    return {c.id: MonitorTarget(gatus_key(crawler_group(c.category, categories), c.id), gatus_token)
+            for c in active if c.monitor}
 
 
 async def run_health_worker() -> None:

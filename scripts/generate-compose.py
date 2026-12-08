@@ -117,6 +117,10 @@ def worker_lines(group, settings, crawlers, ghcr_prefix):
         "      - REGISTRY_FILE=/app/crawlers.yaml",
         f"      - WORKER_GROUP={group}",
     ]
+    # Monitoring nur für Gruppen mit überwachten Crawlern; bewusst nicht im Dockerfile, damit ein
+    # vertippter Name auffällt statt still einen Default zu nehmen
+    if any(c.get('monitor', True) for c in crawlers):
+        lines.append("      - GATUS_URL=http://gatus:8080")
     # Secrets einzeln durchreichen statt env_file: .env, damit andere Gruppen sie nie sehen
     for secret in secrets:
         lines.append(f"      - {secret}=${{{secret}:?{secret} fehlt (siehe .env.example)}}")
