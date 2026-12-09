@@ -644,6 +644,20 @@ crawlers:
     worker: html
     assets: [080_bereitschaftsdienste_index.html, 080_bereitschaftsdienste_sicherheit.html, 080_bereitschaftsdienste_staedtisch.html, 080_bereitschaftsdienste_card.png]
 
+  - id: "107_fundsachen"
+    name: "Fundbüro Goslar"
+    category: specialized
+    type: "Service Portal"
+    source: "https://www.fundbürodeutschland.de/Portal/03153017/Fundsuche"
+    schedule: "0 */2 * * *"
+    schedule_human: "Alle 2 Stunden"
+    expected_files:
+      - "107_fundsachen/107_fundsachen.json"
+      - "107_fundsachen/107_fundsachen_alle.json"
+    implementation: custom
+    runtime: temporal
+    worker: data
+
 
   # === MARKET DATA ===
   - id: "070_wochenmarkt"
