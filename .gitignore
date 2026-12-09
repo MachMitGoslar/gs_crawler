@@ -53,3 +53,4 @@ raw_scripts/
 
 # Daten von Uptime Kuma (Monitore, Verlauf)
 kuma_data/
+.vscode
