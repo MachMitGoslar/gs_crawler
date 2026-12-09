@@ -25,7 +25,7 @@ To add/modify a crawler:
 3. Commit the changes
 
 <!-- CRAWLER_TABLE_START -->
-**Total Crawlers:** 40 (20 custom containers, 20 config-driven)
+**Total Crawlers:** 41 (21 custom containers, 20 config-driven)
 
 ### News & Media
 _Local news sources and media outlets_
@@ -112,6 +112,7 @@ _Unique data sources requiring custom processing_
 | 056_serviceportal | Serviceportal Goslar | Service Portal | Täglich 09:00 | `056_serviceportal/ui-kit/goslar-ui.css, 056_ser...` |
 | 060_defi_kataster | Defibrillatoren Kataster | Defi Locations | Täglich 06:00 | `060_defi_kataster/ui-kit/goslar-ui.css, 060_def...` |
 | 080_bereitschaftsdienste | Bereitschaftsdienste Goslar | Emergency Services | Alle 15 Minuten (API nur nach Endzeit) | `080_bereitschaftsdienste/ui-kit/goslar-ui.css, ...` |
+| 107_fundsachen | Fundbüro Goslar | Service Portal | Alle 2 Stunden | `107_fundsachen/107_fundsachen.json, 107_fundsac...` |
 
 ### API Services
 _API endpoints and services_
