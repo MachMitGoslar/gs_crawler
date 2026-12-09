@@ -216,6 +216,11 @@ services:
         target: /app/output/073_busflotte
         bind:
           create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/107_fundsachen
+        target: /app/output/107_fundsachen
+        bind:
+          create_host_path: false
 
   crawler_worker_html:
     <<: *hardening
