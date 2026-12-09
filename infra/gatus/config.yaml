@@ -236,7 +236,7 @@ ui:
       display: none !important;
     }
 endpoints:
-- name: Temporal-Server
+- name: 'GS-Crawler: Temporal-Server'
   group: Infrastruktur
   url: tcp://temporal:7233
   interval: 1m
@@ -248,7 +248,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: Temporal-UI
+- name: 'GS-Crawler: Temporal-UI'
   group: Infrastruktur
   url: http://temporal-ui:8080
   interval: 5m
@@ -260,7 +260,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: Webserver
+- name: '[DEV]Webserver'
   group: Infrastruktur
   url: https://crawler.goslar.app/
   interval: 5m
@@ -273,7 +273,33 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 001_senioren · Ausgabe
+- name: Goslar.de
+  group: Websites
+  url: https://goslar.de
+  interval: 5m
+  conditions:
+  - '[STATUS] == 200'
+  - '[CERTIFICATE_EXPIRATION] > 168h'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: MachMit!Website
+  group: Websites
+  url: https://machmit.goslar.de
+  interval: 5m
+  conditions:
+  - '[STATUS] == 200'
+  - '[CERTIFICATE_EXPIRATION] > 168h'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 001_senioren · Ausgabe'
   group: News & Media
   url: https://crawler.goslar.app/crawler/001_senioren/001_senioren_feed.xml
   interval: 10m
@@ -286,7 +312,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 002_gz · Ausgabe
+- name: 'GS-Crawler: 002_gz · Ausgabe'
   group: News & Media
   url: https://crawler.goslar.app/crawler/002_gz/002_goslarsche.json
   interval: 10m
@@ -299,7 +325,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 040_hp · Ausgabe
+- name: 'GS-Crawler: 040_hp · Ausgabe'
   group: News & Media
   url: https://crawler.goslar.app/crawler/040_hp/040_hp.json
   interval: 10m
@@ -312,7 +338,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 004_zufaellig-nix-vor · Ausgabe
+- name: 'GS-Crawler: 004_zufaellig-nix-vor · Ausgabe'
   group: Events
   url: https://crawler.goslar.app/crawler/004_zufaellig-nix-vor/004_zufaellig-nix-vor.json
   interval: 10m
@@ -325,7 +351,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 014_kunst_in_ar · Ausgabe
+- name: 'GS-Crawler: 014_kunst_in_ar · Ausgabe'
   group: Events
   url: https://crawler.goslar.app/crawler/014_kunst_in_ar/017-kunst-in-ar-single.json
   interval: 10m
@@ -338,7 +364,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 019_was_app · Ausgabe
+- name: 'GS-Crawler: 019_was_app · Ausgabe'
   group: Events
   url: https://crawler.goslar.app/crawler/019_was_app/019_was_app.json
   interval: 10m
@@ -351,7 +377,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 027_erster_freitag · Ausgabe
+- name: 'GS-Crawler: 027_erster_freitag · Ausgabe'
   group: Events
   url: https://crawler.goslar.app/crawler/027_erster_freitag/027-erster-freitag.json
   interval: 10m
@@ -364,7 +390,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 055_kulturkraftwerk · Ausgabe
+- name: 'GS-Crawler: 055_kulturkraftwerk · Ausgabe'
   group: Events
   url: https://crawler.goslar.app/crawler/055_kulturkraftwerk/055_kulturkraftwerk.json
   interval: 10m
@@ -377,7 +403,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 041_immenrode · Ausgabe
+- name: 'GS-Crawler: 041_immenrode · Ausgabe'
   group: Local Communities
   url: https://crawler.goslar.app/crawler/041_immenrode/041_immenrode.json
   interval: 10m
@@ -390,7 +416,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 086_liebenburg · Ausgabe
+- name: 'GS-Crawler: 086_liebenburg · Ausgabe'
   group: Local Communities
   url: https://crawler.goslar.app/crawler/086_liebenburg/086_liebenburg.json
   interval: 10m
@@ -403,7 +429,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 087_langelsheim · Ausgabe
+- name: 'GS-Crawler: 087_langelsheim · Ausgabe'
   group: Local Communities
   url: https://crawler.goslar.app/crawler/087_langelsheim/087_langelsheim.json
   interval: 10m
@@ -416,7 +442,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 088_braunlage · Ausgabe
+- name: 'GS-Crawler: 088_braunlage · Ausgabe'
   group: Local Communities
   url: https://crawler.goslar.app/crawler/088_braunlage/088_braunlage.json
   interval: 10m
@@ -429,7 +455,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 089_seesen · Ausgabe
+- name: 'GS-Crawler: 089_seesen · Ausgabe'
   group: Local Communities
   url: https://crawler.goslar.app/crawler/089_seesen/089_seesen.json
   interval: 10m
@@ -442,7 +468,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 090_bad_harzburg · Ausgabe
+- name: 'GS-Crawler: 090_bad_harzburg · Ausgabe'
   group: Local Communities
   url: https://crawler.goslar.app/crawler/090_bad_harzburg/090_bad_harzburg.json
   interval: 10m
@@ -455,7 +481,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 057_cvd · Ausgabe
+- name: 'GS-Crawler: 057_cvd · Ausgabe'
   group: Local Communities
   url: https://crawler.goslar.app/crawler/057_cvd/057_cvd.json
   interval: 10m
@@ -468,7 +494,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 059_bbs · Ausgabe
+- name: 'GS-Crawler: 059_bbs · Ausgabe'
   group: Local Communities
   url: https://crawler.goslar.app/crawler/059_bbs/059_bbs.json
   interval: 10m
@@ -481,7 +507,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 092_lewerdaele · Ausgabe
+- name: 'GS-Crawler: 092_lewerdaele · Ausgabe'
   group: Local Communities
   url: https://crawler.goslar.app/crawler/092_lewerdaele/092_lewerdaele.json
   interval: 10m
@@ -494,7 +520,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 106_ratsgymnasium · Ausgabe
+- name: 'GS-Crawler: 106_ratsgymnasium · Ausgabe'
   group: Local Communities
   url: https://crawler.goslar.app/crawler/106_ratsgymnasium/106_ratsgymnasium.json
   interval: 10m
@@ -507,7 +533,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 044_wiedelah · Ausgabe
+- name: 'GS-Crawler: 044_wiedelah · Ausgabe'
   group: Local Communities
   url: https://crawler.goslar.app/crawler/044_wiedelah/044-wiedelah.json
   interval: 10m
@@ -520,7 +546,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 031_goslarer_geschichten · Ausgabe
+- name: 'GS-Crawler: 031_goslarer_geschichten · Ausgabe'
   group: Community & Volunteering
   url: https://crawler.goslar.app/crawler/031_goslarer_geschichten/031-goslarer_geschichten_card.json
   interval: 10m
@@ -533,7 +559,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 042_freiwilligen · Ausgabe
+- name: 'GS-Crawler: 042_freiwilligen · Ausgabe'
   group: Community & Volunteering
   url: https://crawler.goslar.app/crawler/042_freiwilligen/042-freiwilligenagentur.json
   interval: 10m
@@ -546,7 +572,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 045_naturgefahren · Ausgabe
+- name: 'GS-Crawler: 045_naturgefahren · Ausgabe'
   group: Environmental Monitoring
   url: https://crawler.goslar.app/crawler/045_naturgefahren/045_naturgefahren_de.json
   interval: 10m
@@ -559,7 +585,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 046_bio_stadt_goslar · Ausgabe
+- name: 'GS-Crawler: 046_bio_stadt_goslar · Ausgabe'
   group: Environmental Monitoring
   url: https://crawler.goslar.app/crawler/046_bio_stadt_goslar/046_bio_stadt_goslar_card.json
   interval: 10m
@@ -572,7 +598,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 047_bodenwasser · Ausgabe
+- name: 'GS-Crawler: 047_bodenwasser · Ausgabe'
   group: Environmental Monitoring
   url: https://crawler.goslar.app/crawler/047_bodenwasser/047_bodenwasser.json
   interval: 10m
@@ -585,7 +611,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 050_tschuessschule_studium · Ausgabe
+- name: 'GS-Crawler: 050_tschuessschule_studium · Ausgabe'
   group: Education
   url: https://crawler.goslar.app/crawler/050_tschuessschule_studium/050-tschuessschule-studium.json
   interval: 10m
@@ -598,7 +624,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 051_vhs · Ausgabe
+- name: 'GS-Crawler: 051_vhs · Ausgabe'
   group: Education
   url: https://crawler.goslar.app/crawler/051_vhs/051_vhs.json
   interval: 10m
@@ -611,7 +637,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 052_vhs_kinderuni · Ausgabe
+- name: 'GS-Crawler: 052_vhs_kinderuni · Ausgabe'
   group: Education
   url: https://crawler.goslar.app/crawler/052_vhs_kinderuni/052_vhs_kinderuni.json
   interval: 10m
@@ -624,7 +650,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 053_tschuessschule_praktikum · Ausgabe
+- name: 'GS-Crawler: 053_tschuessschule_praktikum · Ausgabe'
   group: Education
   url: https://crawler.goslar.app/crawler/053_tschuessschule_praktikum/053-tschuessschule-praktikum.json
   interval: 10m
@@ -637,7 +663,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 054_tschuessschule_ausbildung · Ausgabe
+- name: 'GS-Crawler: 054_tschuessschule_ausbildung · Ausgabe'
   group: Education
   url: https://crawler.goslar.app/crawler/054_tschuessschule_ausbildung/054-tschuessschule-ausbildung.json
   interval: 10m
@@ -650,7 +676,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 032_webcams_goslar · Ausgabe
+- name: 'GS-Crawler: 032_webcams_goslar · Ausgabe'
   group: Specialized
   url: https://crawler.goslar.app/crawler/032_webcams_goslar/032_webcams_goslar.json
   interval: 10m
@@ -663,7 +689,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 033_goslar24-7 · Ausgabe
+- name: 'GS-Crawler: 033_goslar24-7 · Ausgabe'
   group: Specialized
   url: https://crawler.goslar.app/crawler/033_goslar24-7/033_gif_schuhhof.json
   interval: 10m
@@ -676,7 +702,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 056_serviceportal · Ausgabe
+- name: 'GS-Crawler: 056_serviceportal · Ausgabe'
   group: Specialized
   url: https://crawler.goslar.app/crawler/056_serviceportal/056-serviceportal.json
   interval: 10m
@@ -689,7 +715,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 060_defi_kataster · Ausgabe
+- name: 'GS-Crawler: 060_defi_kataster · Ausgabe'
   group: Specialized
   url: https://crawler.goslar.app/crawler/060_defi_kataster/060-defi-kataster.json
   interval: 10m
@@ -702,7 +728,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 080_bereitschaftsdienste · Ausgabe
+- name: 'GS-Crawler: 080_bereitschaftsdienste · Ausgabe'
   group: Specialized
   url: https://crawler.goslar.app/crawler/080_bereitschaftsdienste/080_bereitschaftsdienste_card.json
   interval: 10m
@@ -715,7 +741,20 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 070_wochenmarkt · Ausgabe
+- name: 'GS-Crawler: 107_fundsachen · Ausgabe'
+  group: Specialized
+  url: https://crawler.goslar.app/crawler/107_fundsachen/107_fundsachen.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 070_wochenmarkt · Ausgabe'
   group: Events
   url: https://crawler.goslar.app/crawler/070_wochenmarkt/070_wochenmarkt_card.json
   interval: 10m
@@ -728,7 +767,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 072_karriere · Ausgabe
+- name: 'GS-Crawler: 072_karriere · Ausgabe'
   group: API Services
   url: https://crawler.goslar.app/crawler/072_karriere/072_karriere_card.json
   interval: 10m
@@ -741,7 +780,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 073_busflotte · Ausgabe
+- name: 'GS-Crawler: 073_busflotte · Ausgabe'
   group: Mobilitaet & Verkehr
   url: https://crawler.goslar.app/crawler/073_busflotte/073_busflotte_card.json
   interval: 10m
@@ -755,7 +794,7 @@ endpoints:
     send-on-resolved: true
     description: Nicht erreichbar
 external-endpoints:
-- name: 001_senioren
+- name: 'GS-Crawler: 001_senioren'
   group: News & Media
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -766,7 +805,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 002_gz
+- name: 'GS-Crawler: 002_gz'
   group: News & Media
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -777,7 +816,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 040_hp
+- name: 'GS-Crawler: 040_hp'
   group: News & Media
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -788,7 +827,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 004_zufaellig-nix-vor
+- name: 'GS-Crawler: 004_zufaellig-nix-vor'
   group: Events
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -799,7 +838,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 014_kunst_in_ar
+- name: 'GS-Crawler: 014_kunst_in_ar'
   group: Events
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -810,7 +849,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 019_was_app
+- name: 'GS-Crawler: 019_was_app'
   group: Events
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -821,7 +860,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 027_erster_freitag
+- name: 'GS-Crawler: 027_erster_freitag'
   group: Events
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -832,7 +871,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 055_kulturkraftwerk
+- name: 'GS-Crawler: 055_kulturkraftwerk'
   group: Events
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -843,7 +882,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 041_immenrode
+- name: 'GS-Crawler: 041_immenrode'
   group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -854,7 +893,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 086_liebenburg
+- name: 'GS-Crawler: 086_liebenburg'
   group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -865,7 +904,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 087_langelsheim
+- name: 'GS-Crawler: 087_langelsheim'
   group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -876,7 +915,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 088_braunlage
+- name: 'GS-Crawler: 088_braunlage'
   group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -887,7 +926,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 089_seesen
+- name: 'GS-Crawler: 089_seesen'
   group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -898,7 +937,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 090_bad_harzburg
+- name: 'GS-Crawler: 090_bad_harzburg'
   group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -909,7 +948,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 057_cvd
+- name: 'GS-Crawler: 057_cvd'
   group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -920,7 +959,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 059_bbs
+- name: 'GS-Crawler: 059_bbs'
   group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -931,7 +970,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 092_lewerdaele
+- name: 'GS-Crawler: 092_lewerdaele'
   group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -942,7 +981,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 106_ratsgymnasium
+- name: 'GS-Crawler: 106_ratsgymnasium'
   group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -953,7 +992,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 044_wiedelah
+- name: 'GS-Crawler: 044_wiedelah'
   group: Local Communities
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -964,7 +1003,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 031_goslarer_geschichten
+- name: 'GS-Crawler: 031_goslarer_geschichten'
   group: Community & Volunteering
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -975,7 +1014,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 042_freiwilligen
+- name: 'GS-Crawler: 042_freiwilligen'
   group: Community & Volunteering
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -986,7 +1025,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 045_naturgefahren
+- name: 'GS-Crawler: 045_naturgefahren'
   group: Environmental Monitoring
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -997,7 +1036,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 046_bio_stadt_goslar
+- name: 'GS-Crawler: 046_bio_stadt_goslar'
   group: Environmental Monitoring
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -1008,7 +1047,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 047_bodenwasser
+- name: 'GS-Crawler: 047_bodenwasser'
   group: Environmental Monitoring
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -1019,7 +1058,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 050_tschuessschule_studium
+- name: 'GS-Crawler: 050_tschuessschule_studium'
   group: Education
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -1030,7 +1069,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 051_vhs
+- name: 'GS-Crawler: 051_vhs'
   group: Education
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -1041,7 +1080,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 052_vhs_kinderuni
+- name: 'GS-Crawler: 052_vhs_kinderuni'
   group: Education
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -1052,7 +1091,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 053_tschuessschule_praktikum
+- name: 'GS-Crawler: 053_tschuessschule_praktikum'
   group: Education
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -1063,7 +1102,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 054_tschuessschule_ausbildung
+- name: 'GS-Crawler: 054_tschuessschule_ausbildung'
   group: Education
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -1074,7 +1113,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 032_webcams_goslar
+- name: 'GS-Crawler: 032_webcams_goslar'
   group: Specialized
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -1085,7 +1124,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 033_goslar24-7
+- name: 'GS-Crawler: 033_goslar24-7'
   group: Specialized
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -1096,7 +1135,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 056_serviceportal
+- name: 'GS-Crawler: 056_serviceportal'
   group: Specialized
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -1107,7 +1146,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 060_defi_kataster
+- name: 'GS-Crawler: 060_defi_kataster'
   group: Specialized
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -1118,7 +1157,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 080_bereitschaftsdienste
+- name: 'GS-Crawler: 080_bereitschaftsdienste'
   group: Specialized
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -1129,7 +1168,18 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 070_wochenmarkt
+- name: 'GS-Crawler: 107_fundsachen'
+  group: Specialized
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 3h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 070_wochenmarkt'
   group: Events
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -1140,7 +1190,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 072_karriere
+- name: 'GS-Crawler: 072_karriere'
   group: API Services
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -1151,7 +1201,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 073_busflotte
+- name: 'GS-Crawler: 073_busflotte'
   group: Mobilitaet & Verkehr
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:

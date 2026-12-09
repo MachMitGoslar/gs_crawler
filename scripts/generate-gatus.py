@@ -84,7 +84,7 @@ def run_endpoint(crawler, group, token):
     if not crons:
         sys.exit(f"❌ {crawler['id']}: kein schedule (oder monitor: false)")
     return {
-        "name": crawler["id"],
+        "name": "GS-Crawler: "+crawler["id"],
         "group": group,
         # settings.monitoring.gatus_token; only used inside the Docker network
         "token": token,
@@ -98,7 +98,7 @@ def output_endpoint(crawler, group, base_url):
     if not path:
         return None
     return {
-        "name": f"{crawler['id']} · Ausgabe",
+        "name": f"GS-Crawler: {crawler['id']} · Ausgabe",
         "group": group,
         "url": f"{base_url}/crawler/{path}",
         "interval": OUTPUT_INTERVAL,
@@ -109,11 +109,15 @@ def output_endpoint(crawler, group, base_url):
 
 def infra_endpoints(base_url):
     return [
-        {"name": "Temporal-Server", "group": INFRA_GROUP, "url": "tcp://temporal:7233", "interval": "1m",
+        {"name": "GS-Crawler: Temporal-Server", "group": INFRA_GROUP, "url": "tcp://temporal:7233", "interval": "1m",
          "conditions": ["[CONNECTED] == true"], "alerts": [CHECK_ALERT]},
-        {"name": "Temporal-UI", "group": INFRA_GROUP, "url": "http://temporal-ui:8080", "interval": "5m",
+        {"name": "GS-Crawler: Temporal-UI", "group": INFRA_GROUP, "url": "http://temporal-ui:8080", "interval": "5m",
          "conditions": ["[STATUS] == 200"], "alerts": [CHECK_ALERT]},
-        {"name": "Webserver", "group": INFRA_GROUP, "url": f"{base_url}/", "interval": "5m",
+        {"name": "[DEV]Webserver", "group": INFRA_GROUP, "url": f"{base_url}/", "interval": "5m",
+         "conditions": ["[STATUS] == 200", "[CERTIFICATE_EXPIRATION] > 168h"], "alerts": [CHECK_ALERT]},
+		{"name": "Goslar.de", "group": "Websites", "url": "https://goslar.de", "interval": "5m",
+         "conditions": ["[STATUS] == 200", "[CERTIFICATE_EXPIRATION] > 168h"], "alerts": [CHECK_ALERT]},
+		{"name": "MachMit!Website", "group": "Websites", "url": "https://machmit.goslar.de", "interval": "5m",
          "conditions": ["[STATUS] == 200", "[CERTIFICATE_EXPIRATION] > 168h"], "alerts": [CHECK_ALERT]},
     ]
 
