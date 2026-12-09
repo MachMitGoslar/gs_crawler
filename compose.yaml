@@ -542,7 +542,7 @@ services:
     <<: *hardening
     image: ghcr.io/twin/gatus:v5.38.0
     environment:
-      - GATUS_CONFIG_PATH=/config/config.yaml
+      - GATUS_CONFIG_PATH=/config/
       # Alarm-Mails (siehe .env.example); ohne GATUS_SMTP_HOST verschickt Gatus nichts
       - GATUS_SMTP_HOST=${GATUS_SMTP_HOST:-}
       - GATUS_SMTP_PORT=${GATUS_SMTP_PORT:-587}
@@ -556,8 +556,8 @@ services:
       - 127.0.0.1:${GATUS_PORT:-8081}:8080
     volumes:
       - type: bind
-        source: ./infra/gatus/config.yaml
-        target: /config/config.yaml
+        source: ./infra/gatus/configs/
+        target: /config/
         read_only: true
         bind:
           create_host_path: false

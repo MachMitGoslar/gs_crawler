@@ -63,31 +63,31 @@ settings:
 # -----------------------------------------------------------------------------
 categories:
   infrastructure:
-    name: "Infrastructure"
+    name: "Infrastruktur"
     description: "System monitoring and management"
   news:
-    name: "News & Media"
+    name: "Nachrichten & Medien"
     description: "Local news sources and media outlets"
   events:
     name: "Events"
     description: "Event calendars and activities"
   local:
-    name: "Local Communities"
+    name: "Vor Ort"
     description: "Village and neighborhood news"
   community:
-    name: "Community & Volunteering"
+    name: "Community & Ehrenamt"
     description: "Community organizations and volunteer opportunities"
   environment:
-    name: "Environmental Monitoring"
+    name: "Umwelt"
     description: "Weather, water, and environmental data"
   education:
-    name: "Education"
+    name: "(Aus-)/Bildung"
     description: "Schools, courses, and educational opportunities"
   mobility:
-    name: "Mobilität & Verkehr"
+    name: "Verkehr"
     description: "ÖPNV, Fuhrparks und Verkehrsdaten"
   specialized:
-    name: "Specialized"
+    name: "Spezial"
     description: "Unique data sources requiring custom processing"
   api:
     name: "API Services"

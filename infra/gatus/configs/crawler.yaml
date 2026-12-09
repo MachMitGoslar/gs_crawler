@@ -1,0 +1,956 @@
+# =============================================================================
+# Gatus: Crawler-Läufe (Push), veröffentlichte Ausgaben und Infrastruktur
+# GENERATED FILE - Do not edit directly!
+# Edit crawlers.yaml or infra/gatus/gs-theme.css and run: ./scripts/generate-all.sh
+# =============================================================================
+endpoints:
+- name: Temporal-Server
+  group: Infrastruktur
+  url: tcp://temporal:7233
+  interval: 1m
+  conditions:
+  - '[CONNECTED] == true'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: Temporal-UI
+  group: Infrastruktur
+  url: http://temporal-ui:8080
+  interval: 5m
+  conditions:
+  - '[STATUS] == 200'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: Webserver
+  group: Infrastruktur
+  url: https://crawler.goslar.app/
+  interval: 5m
+  conditions:
+  - '[STATUS] == 200'
+  - '[CERTIFICATE_EXPIRATION] > 168h'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 001_senioren · Ausgabe'
+  group: Nachrichten & Medien
+  url: https://crawler.goslar.app/crawler/001_senioren/001_senioren_feed.xml
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 002_gz · Ausgabe'
+  group: Nachrichten & Medien
+  url: https://crawler.goslar.app/crawler/002_gz/002_goslarsche.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 040_hp · Ausgabe'
+  group: Nachrichten & Medien
+  url: https://crawler.goslar.app/crawler/040_hp/040_hp.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 004_zufaellig-nix-vor · Ausgabe
+  group: Events
+  url: https://crawler.goslar.app/crawler/004_zufaellig-nix-vor/004_zufaellig-nix-vor.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 014_kunst_in_ar · Ausgabe
+  group: Events
+  url: https://crawler.goslar.app/crawler/014_kunst_in_ar/017-kunst-in-ar-single.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 019_was_app · Ausgabe
+  group: Events
+  url: https://crawler.goslar.app/crawler/019_was_app/019_was_app.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 027_erster_freitag · Ausgabe
+  group: Events
+  url: https://crawler.goslar.app/crawler/027_erster_freitag/027-erster-freitag.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 055_kulturkraftwerk · Ausgabe
+  group: Events
+  url: https://crawler.goslar.app/crawler/055_kulturkraftwerk/055_kulturkraftwerk.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 041_immenrode · Ausgabe'
+  group: Vor Ort
+  url: https://crawler.goslar.app/crawler/041_immenrode/041_immenrode.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 086_liebenburg · Ausgabe'
+  group: Vor Ort
+  url: https://crawler.goslar.app/crawler/086_liebenburg/086_liebenburg.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 087_langelsheim · Ausgabe'
+  group: Vor Ort
+  url: https://crawler.goslar.app/crawler/087_langelsheim/087_langelsheim.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 088_braunlage · Ausgabe'
+  group: Vor Ort
+  url: https://crawler.goslar.app/crawler/088_braunlage/088_braunlage.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 089_seesen · Ausgabe'
+  group: Vor Ort
+  url: https://crawler.goslar.app/crawler/089_seesen/089_seesen.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 090_bad_harzburg · Ausgabe'
+  group: Vor Ort
+  url: https://crawler.goslar.app/crawler/090_bad_harzburg/090_bad_harzburg.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 057_cvd · Ausgabe'
+  group: Vor Ort
+  url: https://crawler.goslar.app/crawler/057_cvd/057_cvd.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 059_bbs · Ausgabe'
+  group: Vor Ort
+  url: https://crawler.goslar.app/crawler/059_bbs/059_bbs.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 092_lewerdaele · Ausgabe'
+  group: Vor Ort
+  url: https://crawler.goslar.app/crawler/092_lewerdaele/092_lewerdaele.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 106_ratsgymnasium · Ausgabe'
+  group: Vor Ort
+  url: https://crawler.goslar.app/crawler/106_ratsgymnasium/106_ratsgymnasium.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 044_wiedelah · Ausgabe'
+  group: Vor Ort
+  url: https://crawler.goslar.app/crawler/044_wiedelah/044-wiedelah.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 031_goslarer_geschichten · Ausgabe'
+  group: Community & Ehrenamt
+  url: https://crawler.goslar.app/crawler/031_goslarer_geschichten/031-goslarer_geschichten_card.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 042_freiwilligen · Ausgabe'
+  group: Community & Ehrenamt
+  url: https://crawler.goslar.app/crawler/042_freiwilligen/042-freiwilligenagentur.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 045_naturgefahren · Ausgabe'
+  group: Umwelt
+  url: https://crawler.goslar.app/crawler/045_naturgefahren/045_naturgefahren_de.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 046_bio_stadt_goslar · Ausgabe'
+  group: Umwelt
+  url: https://crawler.goslar.app/crawler/046_bio_stadt_goslar/046_bio_stadt_goslar_card.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 047_bodenwasser · Ausgabe'
+  group: Umwelt
+  url: https://crawler.goslar.app/crawler/047_bodenwasser/047_bodenwasser.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 050_tschuessschule_studium · Ausgabe'
+  group: (Aus-)/Bildung
+  url: https://crawler.goslar.app/crawler/050_tschuessschule_studium/050-tschuessschule-studium.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 051_vhs · Ausgabe'
+  group: (Aus-)/Bildung
+  url: https://crawler.goslar.app/crawler/051_vhs/051_vhs.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 052_vhs_kinderuni · Ausgabe'
+  group: (Aus-)/Bildung
+  url: https://crawler.goslar.app/crawler/052_vhs_kinderuni/052_vhs_kinderuni.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 053_tschuessschule_praktikum · Ausgabe'
+  group: (Aus-)/Bildung
+  url: https://crawler.goslar.app/crawler/053_tschuessschule_praktikum/053-tschuessschule-praktikum.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 054_tschuessschule_ausbildung · Ausgabe'
+  group: (Aus-)/Bildung
+  url: https://crawler.goslar.app/crawler/054_tschuessschule_ausbildung/054-tschuessschule-ausbildung.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 032_webcams_goslar · Ausgabe'
+  group: Spezial
+  url: https://crawler.goslar.app/crawler/032_webcams_goslar/032_webcams_goslar.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 033_goslar24-7 · Ausgabe'
+  group: Spezial
+  url: https://crawler.goslar.app/crawler/033_goslar24-7/033_gif_schuhhof.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 056_serviceportal · Ausgabe'
+  group: Spezial
+  url: https://crawler.goslar.app/crawler/056_serviceportal/056-serviceportal.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 060_defi_kataster · Ausgabe'
+  group: Spezial
+  url: https://crawler.goslar.app/crawler/060_defi_kataster/060-defi-kataster.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 080_bereitschaftsdienste · Ausgabe'
+  group: Spezial
+  url: https://crawler.goslar.app/crawler/080_bereitschaftsdienste/080_bereitschaftsdienste_card.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 107_fundsachen · Ausgabe'
+  group: Spezial
+  url: https://crawler.goslar.app/crawler/107_fundsachen/107_fundsachen.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 070_wochenmarkt · Ausgabe'
+  group: Events
+  url: https://crawler.goslar.app/crawler/070_wochenmarkt/070_wochenmarkt_card.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 072_karriere · Ausgabe
+  group: API Services
+  url: https://crawler.goslar.app/crawler/072_karriere/072_karriere_card.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+- name: 'GS-Crawler: 073_busflotte · Ausgabe'
+  group: Verkehr
+  url: https://crawler.goslar.app/crawler/073_busflotte/073_busflotte_card.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
+external-endpoints:
+- name: 'GS-Crawler: 001_senioren'
+  group: Nachrichten & Medien
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 002_gz'
+  group: Nachrichten & Medien
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 2h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 040_hp'
+  group: Nachrichten & Medien
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 13h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 004_zufaellig-nix-vor
+  group: Events
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 014_kunst_in_ar
+  group: Events
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 019_was_app
+  group: Events
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 2h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 027_erster_freitag
+  group: Events
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 055_kulturkraftwerk
+  group: Events
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 041_immenrode'
+  group: Vor Ort
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 13h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 086_liebenburg'
+  group: Vor Ort
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 087_langelsheim'
+  group: Vor Ort
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 088_braunlage'
+  group: Vor Ort
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 089_seesen'
+  group: Vor Ort
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 090_bad_harzburg'
+  group: Vor Ort
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 057_cvd'
+  group: Vor Ort
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 059_bbs'
+  group: Vor Ort
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 092_lewerdaele'
+  group: Vor Ort
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 106_ratsgymnasium'
+  group: Vor Ort
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 044_wiedelah'
+  group: Vor Ort
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 13h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 031_goslarer_geschichten'
+  group: Community & Ehrenamt
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 042_freiwilligen'
+  group: Community & Ehrenamt
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 13h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 045_naturgefahren'
+  group: Umwelt
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 1h45m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 046_bio_stadt_goslar'
+  group: Umwelt
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 13h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 047_bodenwasser'
+  group: Umwelt
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 13h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 050_tschuessschule_studium'
+  group: (Aus-)/Bildung
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 051_vhs'
+  group: (Aus-)/Bildung
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 052_vhs_kinderuni'
+  group: (Aus-)/Bildung
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 053_tschuessschule_praktikum'
+  group: (Aus-)/Bildung
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 054_tschuessschule_ausbildung'
+  group: (Aus-)/Bildung
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 032_webcams_goslar'
+  group: Spezial
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 033_goslar24-7'
+  group: Spezial
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 2h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 056_serviceportal'
+  group: Spezial
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 060_defi_kataster'
+  group: Spezial
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 25h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 080_bereitschaftsdienste'
+  group: Spezial
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 1h45m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 107_fundsachen'
+  group: Spezial
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 3h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 070_wochenmarkt'
+  group: Events
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 3h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 072_karriere
+  group: API Services
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 2h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 073_busflotte'
+  group: Verkehr
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 169h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben

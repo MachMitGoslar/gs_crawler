@@ -22,7 +22,7 @@ import yaml
 PROJECT_ROOT = Path(__file__).parent.parent
 REGISTRY_FILE = PROJECT_ROOT / "crawlers.yaml"
 GATUS_DIR = PROJECT_ROOT / "infra" / "gatus"
-OUTPUT = GATUS_DIR / "config.yaml"
+OUTPUT = GATUS_DIR / "configs" / "crawler.yaml"
 THEME = GATUS_DIR / "gs-theme.css"
 
 # Same key, group and interval rules as the worker
@@ -38,21 +38,6 @@ RUN_ALERT = {"type": "email", "failure-threshold": 1, "success-threshold": 1, "s
 CHECK_ALERT = {"type": "email", "failure-threshold": 3, "success-threshold": 2, "send-on-resolved": True,
                "description": "Nicht erreichbar"}
 
-# Mail settings from the environment, written as text: Gatus replaces ${...} before reading the YAML, so the
-# port stays a number. Username and password are literal blocks, so quotes or backslashes in them neither
-# break the YAML nor change the value. Without GATUS_SMTP_HOST Gatus cannot send; see docs/CONTRIBUTING.md.
-ALERTING = """\
-alerting:
-  email:
-    from: "${GATUS_SMTP_FROM}"
-    username: |-
-      ${GATUS_SMTP_USERNAME}
-    password: |-
-      ${GATUS_SMTP_PASSWORD}
-    host: "${GATUS_SMTP_HOST}"
-    port: ${GATUS_SMTP_PORT}
-    to: "${GATUS_ALERT_TO}"
-"""
 
 
 class _Dumper(yaml.SafeDumper):
@@ -113,7 +98,7 @@ def infra_endpoints(base_url):
          "conditions": ["[CONNECTED] == true"], "alerts": [CHECK_ALERT]},
         {"name": "Temporal-UI", "group": INFRA_GROUP, "url": "http://temporal-ui:8080", "interval": "5m",
          "conditions": ["[STATUS] == 200"], "alerts": [CHECK_ALERT]},
-        {"name": "Webserver", "group": INFRA_GROUP, "url": f"{base_url}/", "interval": "5m",
+        {"name": "[DEV]Webserver", "group": INFRA_GROUP, "url": f"{base_url}/", "interval": "5m",
          "conditions": ["[STATUS] == 200", "[CERTIFICATE_EXPIRATION] > 168h"], "alerts": [CHECK_ALERT]},
     ]
 
@@ -122,30 +107,6 @@ def data_uri(png: Path) -> str:
     # Gatus serves no own files, so the icons travel inside the config
     return "data:image/png;base64," + base64.b64encode(png.read_bytes()).decode()
 
-
-def ui(base_url, theme_css):
-    return {
-        "title": "Crawler-Status | GS-App",
-        "description": "Status der Crawler, die Inhalte für die GS-App sammeln",
-        "header": "Crawler-Status",
-        "login-subtitle": "Goslar App",
-        "dashboard-heading": "Crawler-Status",
-        "dashboard-subheading": "Jeder Lauf meldet sich hier; dazu prüft Gatus die veröffentlichten Ausgaben.",
-        "link": base_url,
-        "buttons": [
-            {"name": "Ausgaben", "link": f"{base_url}/"},
-            {"name": "GitHub", "link": "https://github.com/MachMitGoslar/gs_crawler"},
-        ],
-        # The crowned G of the Goslar App (design system: app icon only, never inside the page)
-        "favicon": {
-            "default": data_uri(GATUS_DIR / "favicon-180.png"),
-            "size16x16": data_uri(GATUS_DIR / "favicon-16.png"),
-            "size32x32": data_uri(GATUS_DIR / "favicon-32.png"),
-        },
-        "dark-mode": False,
-        "default-sort-by": "group",
-        "custom-css": theme_css,
-    }
 
 
 def generate(registry):
@@ -164,8 +125,6 @@ def generate(registry):
             endpoints.append(check)
 
     config = {
-        "storage": {"type": "sqlite", "path": "/data/data.db"},
-        "ui": ui(base_url, THEME.read_text(encoding="utf-8")),
         "endpoints": endpoints,
         "external-endpoints": external,
     }
@@ -181,7 +140,7 @@ def generate(registry):
         "# =============================================================================\n"
     )
     body = yaml.dump(config, Dumper=_Dumper, sort_keys=False, allow_unicode=True, width=120)
-    return header + ALERTING + body, external, endpoints
+    return header + body, external, endpoints
 
 
 def main():
