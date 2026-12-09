@@ -1,0 +1,13 @@
+alerting:
+  email:
+    from: "${GATUS_SMTP_FROM}"
+    username: |-
+      ${GATUS_SMTP_USERNAME}
+    password: |-
+      ${GATUS_SMTP_PASSWORD}
+    host: "${GATUS_SMTP_HOST}"
+    port: ${GATUS_SMTP_PORT}
+    to: "${GATUS_ALERT_TO}"
+storage:
+  type: sqlite
+  path: /data/data.db
