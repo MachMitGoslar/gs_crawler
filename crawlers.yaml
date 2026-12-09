@@ -81,7 +81,7 @@ categories:
     name: "Umwelt"
     description: "Weather, water, and environmental data"
   education:
-    name: "(Aus-)/Bildung"
+    name: "Bildung, Ausbildung & Fortbildung"
     description: "Schools, courses, and educational opportunities"
   mobility:
     name: "Verkehr"
