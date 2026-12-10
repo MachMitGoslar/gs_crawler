@@ -33,6 +33,9 @@ settings:
     gatus_token: "504d990f12433692f61ccf73850736c2"
     # Gatus fetches every crawler's main output from here (endpoint "<id> · Ausgabe")
     public_base_url: "https://crawler.goslar.app"
+    # Prefix of every crawler's name in Gatus ("GS-Crawler: 090_bad_harzburg"). Name and group form the
+    # key a run pushes to: change them only here, never in infra/gatus/configs/crawler.yaml.
+    name_prefix: "GS-Crawler: "
     # Optional notes above the endpoints, e.g. during a planned outage:
     # announcements:
     #   - timestamp: 2026-12-24T08:00:00Z
@@ -82,6 +85,7 @@ categories:
     description: "Weather, water, and environmental data"
   education:
     name: "Bildung, Ausbildung & Fortbildung"
+    monitor_group: "(Aus-)/Bildung"   # shorter group in Gatus
     description: "Schools, courses, and educational opportunities"
   mobility:
     name: "Verkehr"

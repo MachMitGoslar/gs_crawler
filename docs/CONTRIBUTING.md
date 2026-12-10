@@ -116,7 +116,12 @@ Gatus (lokal http://localhost:8081) zeigt pro Crawler zwei Karten, gruppiert nac
 
 Dazu kommt die Gruppe Infrastruktur (Temporal, Temporal-UI, Webserver mit Zertifikat).
 
-- Alles erzeugt `./scripts/generate-all.sh` in `infra/gatus/config.yaml`; nichts von Hand anlegen.
+- Die Crawler-Endpoints erzeugt `./scripts/generate-all.sh` in `infra/gatus/configs/crawler.yaml`; die Datei
+  nie von Hand ändern. Gatus ordnet einen Push nur über den Schlüssel aus Gruppe und Name zu: Wer dort einen
+  Namen oder eine Gruppe ändert, ohne dass der Worker es weiß, bekommt für jeden Push ein 404, und die
+  Heartbeats werden rot. Namen und Gruppen kommen aus `crawlers.yaml`:
+  `settings.monitoring.name_prefix` (z. B. „GS-Crawler: “) und `categories.<key>.monitor_group`
+  (sonst der Name der Kategorie).
 - `monitor: false` in `crawlers.yaml` nimmt einen Crawler aus dem Monitoring.
 - Der Push läuft als Activity `push_status` am Ende des Laufs (Interceptor in `worker/workflows/monitor.py`);
   ein nicht erreichbares Gatus macht keinen Crawler rot.

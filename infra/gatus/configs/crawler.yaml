@@ -28,7 +28,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: Webserver
+- name: '[DEV]Webserver'
   group: Infrastruktur
   url: https://crawler.goslar.app/
   interval: 5m
@@ -80,7 +80,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 004_zufaellig-nix-vor · Ausgabe
+- name: 'GS-Crawler: 004_zufaellig-nix-vor · Ausgabe'
   group: Events
   url: https://crawler.goslar.app/crawler/004_zufaellig-nix-vor/004_zufaellig-nix-vor.json
   interval: 10m
@@ -93,7 +93,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 014_kunst_in_ar · Ausgabe
+- name: 'GS-Crawler: 014_kunst_in_ar · Ausgabe'
   group: Events
   url: https://crawler.goslar.app/crawler/014_kunst_in_ar/017-kunst-in-ar-single.json
   interval: 10m
@@ -106,7 +106,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 019_was_app · Ausgabe
+- name: 'GS-Crawler: 019_was_app · Ausgabe'
   group: Events
   url: https://crawler.goslar.app/crawler/019_was_app/019_was_app.json
   interval: 10m
@@ -119,7 +119,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 027_erster_freitag · Ausgabe
+- name: 'GS-Crawler: 027_erster_freitag · Ausgabe'
   group: Events
   url: https://crawler.goslar.app/crawler/027_erster_freitag/027-erster-freitag.json
   interval: 10m
@@ -132,7 +132,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 055_kulturkraftwerk · Ausgabe
+- name: 'GS-Crawler: 055_kulturkraftwerk · Ausgabe'
   group: Events
   url: https://crawler.goslar.app/crawler/055_kulturkraftwerk/055_kulturkraftwerk.json
   interval: 10m
@@ -509,7 +509,7 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
-- name: 072_karriere · Ausgabe
+- name: 'GS-Crawler: 072_karriere · Ausgabe'
   group: API Services
   url: https://crawler.goslar.app/crawler/072_karriere/072_karriere_card.json
   interval: 10m
@@ -569,7 +569,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 004_zufaellig-nix-vor
+- name: 'GS-Crawler: 004_zufaellig-nix-vor'
   group: Events
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -580,7 +580,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 014_kunst_in_ar
+- name: 'GS-Crawler: 014_kunst_in_ar'
   group: Events
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -591,7 +591,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 019_was_app
+- name: 'GS-Crawler: 019_was_app'
   group: Events
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -602,7 +602,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 027_erster_freitag
+- name: 'GS-Crawler: 027_erster_freitag'
   group: Events
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -613,7 +613,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 055_kulturkraftwerk
+- name: 'GS-Crawler: 055_kulturkraftwerk'
   group: Events
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
@@ -932,7 +932,7 @@ external-endpoints:
     success-threshold: 1
     send-on-resolved: true
     description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
-- name: 072_karriere
+- name: 'GS-Crawler: 072_karriere'
   group: API Services
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
