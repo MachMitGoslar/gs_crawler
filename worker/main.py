@@ -10,7 +10,7 @@ from activities.monitor import MonitorTarget, gatus_url, push_status
 from workflows import WORKFLOW_RUNNER, has_code, merge_activities, scheduled_run
 from workflows.monitor import monitor_interceptor
 from runtime.connection import connect, temporal_address
-from runtime.monitoring import crawler_group, gatus_key
+from runtime.monitoring import crawler_group, gatus_key, run_name
 from runtime.registry import RegistryCrawler, load_monitoring_settings, load_registry
 from runtime.health import HEALTH_CRON, HEALTH_SCHEDULE_ID, HEALTH_TASK_QUEUE, HealthCheckWorkflow, find_stale_outputs
 from runtime.scheduler import ensure_health_schedule, ensure_schedule, remove_stale_schedules
@@ -87,8 +87,9 @@ def monitor_targets(active: list[RegistryCrawler]) -> dict[str, MonitorTarget]:
         if not gatus_token:
             sys.exit("settings.monitoring.gatus_token fehlt in crawlers.yaml")
 
-    # Same key as scripts/generate-gatus.py: <category name>_<crawler id>
-    return {c.id: MonitorTarget(gatus_key(crawler_group(c.category, categories), c.id), gatus_token)
+    # Same key as scripts/generate-gatus.py: <group>_<name prefix + crawler id>
+    return {c.id: MonitorTarget(gatus_key(crawler_group(c.category, categories), run_name(c.id, settings)),
+                                gatus_token)
             for c in active if c.monitor}
 
 

@@ -7,6 +7,8 @@ from dataclasses import dataclass
 
 from temporalio import activity
 
+from runtime.monitoring import URL_SAFE_KEY_CHARS
+
 MAX_MESSAGE = 200   # ends up in the alert mail, keep it short
 
 
@@ -37,7 +39,8 @@ def push_status(push: StatusPush) -> bool:
     query = {"success": "true" if push.up else "false", "duration": f"{push.duration_ms}ms"}
     if not push.up:
         query["error"] = push.msg[:MAX_MESSAGE]
-    key = urllib.parse.quote(push.target.gatus_key)
+    # Unencoded: Gatus does not decode the key (gatus_key only lets URL-safe characters through)
+    key = urllib.parse.quote(push.target.gatus_key, safe=URL_SAFE_KEY_CHARS)
     url = f"{gatus_url().rstrip('/')}/api/v1/endpoints/{key}/external?{urllib.parse.urlencode(query)}"
     request = urllib.request.Request(url, method="POST", headers={"Authorization": f"Bearer {push.target.gatus_token}"})
     status = "up" if push.up else "down"

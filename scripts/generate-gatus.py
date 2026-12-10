@@ -27,7 +27,7 @@ THEME = GATUS_DIR / "gs-theme.css"
 
 # Same key, group and interval rules as the worker
 sys.path.insert(0, str(PROJECT_ROOT / "worker"))
-from runtime.monitoring import crawler_group, go_duration, heartbeat_interval  # noqa: E402
+from runtime.monitoring import crawler_group, gatus_key, go_duration, heartbeat_interval, run_name  # noqa: E402
 
 INFRA_GROUP = "Infrastruktur"
 OUTPUT_INTERVAL = "10m"
@@ -64,12 +64,13 @@ def main_output(crawler):
     return files[0] if files else None
 
 
-def run_endpoint(crawler, group, token):
+def run_endpoint(crawler, name, group, token):
     crons = [e.strip() for e in str(crawler.get("schedule", "")).split(";") if e.strip()]
     if not crons:
         sys.exit(f"❌ {crawler['id']}: kein schedule (oder monitor: false)")
+    gatus_key(group, name)  # stops here if Gatus could not take a push for this name
     return {
-        "name": crawler["id"],
+        "name": name,
         "group": group,
         # settings.monitoring.gatus_token; only used inside the Docker network
         "token": token,
@@ -78,12 +79,12 @@ def run_endpoint(crawler, group, token):
     }
 
 
-def output_endpoint(crawler, group, base_url):
+def output_endpoint(crawler, name, group, base_url):
     path = main_output(crawler)
     if not path:
         return None
     return {
-        "name": f"{crawler['id']} · Ausgabe",
+        "name": f"{name} · Ausgabe",
         "group": group,
         "url": f"{base_url}/crawler/{path}",
         "interval": OUTPUT_INTERVAL,
@@ -119,9 +120,9 @@ def generate(registry):
 
     endpoints, external = infra_endpoints(base_url), []
     for crawler in monitored(registry):
-        group = crawler_group(crawler.get("category"), categories)
-        external.append(run_endpoint(crawler, group, token))
-        if check := output_endpoint(crawler, group, base_url):
+        group, name = crawler_group(crawler.get("category"), categories), run_name(crawler["id"], settings)
+        external.append(run_endpoint(crawler, name, group, token))
+        if check := output_endpoint(crawler, name, group, base_url):
             endpoints.append(check)
 
     config = {
