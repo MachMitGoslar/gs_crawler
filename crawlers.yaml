@@ -93,6 +93,9 @@ categories:
   specialized:
     name: "Spezial"
     description: "Unique data sources requiring custom processing"
+  sports:
+    name: "Sport"
+    description: "Sportvereine: Spiele, Kader und Nachrichten"
   api:
     name: "API Services"
     description: "API endpoints and services"
@@ -658,6 +661,24 @@ crawlers:
     expected_files:
       - "107_fundsachen/107_fundsachen.json"
       - "107_fundsachen/107_fundsachen_alle.json"
+    implementation: custom
+    runtime: temporal
+    worker: data
+
+
+  # === SPORT ===
+  - id: "108_gsc08"
+    name: "Goslarer SC 08 – 1. Herren"
+    category: sports
+    type: "Club Website (ClubShare)"
+    source: "https://www.gsc08.de/herren/die-erste"
+    # alle 3 Stunden: die Kachel wechselt je Lauf zwischen nächstem Spiel, neuester News und einem Spieler
+    schedule: "0 */3 * * *"
+    schedule_human: "Alle 3 Stunden"
+    expected_files:
+      - "108_gsc08/108_gsc08.json"
+      - "108_gsc08/108_gsc08_alle.json"
+      - "108_gsc08/108_gsc08_kader.json"
     implementation: custom
     runtime: temporal
     worker: data
