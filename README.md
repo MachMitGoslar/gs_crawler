@@ -25,9 +25,9 @@ To add/modify a crawler:
 3. Commit the changes
 
 <!-- CRAWLER_TABLE_START -->
-**Total Crawlers:** 41 (21 custom containers, 20 config-driven)
+**Total Crawlers:** 42 (22 custom containers, 20 config-driven)
 
-### News & Media
+### Nachrichten & Medien
 _Local news sources and media outlets_
 
 | ID | Name | Type | Schedule | Output Files |
@@ -48,7 +48,7 @@ _Event calendars and activities_
 | 055_kulturkraftwerk | Kulturkraftwerk HarzEnergie | Event Crawler | Täglich 09:00 | `055_kulturkraftwerk/055_kulturkraftwerk.json, 0...` |
 | 070_wochenmarkt | Wochenmarkt Goslar | Market Crawler | Alle 2 Stunden | `070_wochenmarkt/070_wochenmarkt_card.json, 070_...` |
 
-### Local Communities
+### Vor Ort
 _Village and neighborhood news_
 
 | ID | Name | Type | Schedule | Output Files |
@@ -66,7 +66,7 @@ _Village and neighborhood news_
 | 044_wiedelah | Wiedelah Events | Community Events | 2x täglich (02:00, 14:00) | `044_wiedelah/044-wiedelah.json, 044_wiedelah/04...` |
 | 048_jerstedt | Jerstedt News _(pausiert)_ | Local News | - | `048_jerstedt/048_jerstedt.json` |
 
-### Community & Volunteering
+### Community & Ehrenamt
 _Community organizations and volunteer opportunities_
 
 | ID | Name | Type | Schedule | Output Files |
@@ -74,7 +74,7 @@ _Community organizations and volunteer opportunities_
 | 031_goslarer_geschichten | Goslarer Stadtgeschichten | Magazine Feed | Täglich 09:00 | `031_goslarer_geschichten/031-goslarer_geschicht...` |
 | 042_freiwilligen | Freiwilligenagentur | Volunteer Portal | 2x täglich (02:00, 14:00) | `042_freiwilligen/ui-kit/goslar-ui.css, 042_frei...` |
 
-### Environmental Monitoring
+### Umwelt
 _Weather, water, and environmental data_
 
 | ID | Name | Type | Schedule | Output Files |
@@ -84,7 +84,7 @@ _Weather, water, and environmental data_
 | 046_bio_stadt_goslar | Biostadt Goslar | Info & Einkaufsführer | 2x täglich (02:00, 14:00) | `046_bio_stadt_goslar/ui-kit/goslar-ui.css, 046_...` |
 | 047_bodenwasser | Bodenwasser Monitor | Umwelt Monitor | 2x täglich (02:00, 14:00) | `047_bodenwasser/047_bodenwasser.json, 047_boden...` |
 
-### Education
+### Bildung, Ausbildung & Fortbildung
 _Schools, courses, and educational opportunities_
 
 | ID | Name | Type | Schedule | Output Files |
@@ -95,14 +95,14 @@ _Schools, courses, and educational opportunities_
 | 053_tschuessschule_praktikum | TschüssSchule Praktikum | Education Portal | Täglich 06:00 | `053_tschuessschule_praktikum/053-tschuessschule...` |
 | 054_tschuessschule_ausbildung | TschüssSchule Ausbildung | Education Portal | Täglich 06:00 | `054_tschuessschule_ausbildung/054-tschuessschul...` |
 
-### Mobilität & Verkehr
+### Verkehr
 _ÖPNV, Fuhrparks und Verkehrsdaten_
 
 | ID | Name | Type | Schedule | Output Files |
 |:---|:-----|:-----|:---------|:-------------|
 | 073_busflotte | Busflotte Stadtbus Goslar | Fleet Data | Wöchentlich Montag 04:00 | `073_busflotte/073_busflotte_card.json, 073_busf...` |
 
-### Specialized
+### Spezial
 _Unique data sources requiring custom processing_
 
 | ID | Name | Type | Schedule | Output Files |
@@ -113,6 +113,13 @@ _Unique data sources requiring custom processing_
 | 060_defi_kataster | Defibrillatoren Kataster | Defi Locations | Täglich 06:00 | `060_defi_kataster/ui-kit/goslar-ui.css, 060_def...` |
 | 080_bereitschaftsdienste | Bereitschaftsdienste Goslar | Emergency Services | Alle 15 Minuten (API nur nach Endzeit) | `080_bereitschaftsdienste/ui-kit/goslar-ui.css, ...` |
 | 107_fundsachen | Fundbüro Goslar | Service Portal | Alle 2 Stunden | `107_fundsachen/107_fundsachen.json, 107_fundsac...` |
+
+### Sport
+_Sportvereine: Spiele, Kader und Nachrichten_
+
+| ID | Name | Type | Schedule | Output Files |
+|:---|:-----|:-----|:---------|:-------------|
+| 108_gsc08 | Goslarer SC 08 – 1. Herren | Club Website (ClubShare) | 2x täglich (04:00, 16:00) | `108_gsc08/108_gsc08.json, 108_gsc08/108_gsc08_s...` |
 
 ### API Services
 _API endpoints and services_

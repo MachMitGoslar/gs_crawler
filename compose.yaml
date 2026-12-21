@@ -221,6 +221,11 @@ services:
         target: /app/output/107_fundsachen
         bind:
           create_host_path: false
+      - type: bind
+        source: ./httpdocs/crawler/108_gsc08
+        target: /app/output/108_gsc08
+        bind:
+          create_host_path: false
 
   crawler_worker_html:
     <<: *hardening

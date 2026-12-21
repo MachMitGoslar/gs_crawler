@@ -496,6 +496,19 @@ endpoints:
     success-threshold: 2
     send-on-resolved: true
     description: Nicht erreichbar
+- name: 'GS-Crawler: 108_gsc08 · Ausgabe'
+  group: Sport
+  url: https://crawler.goslar.app/crawler/108_gsc08/108_gsc08.json
+  interval: 10m
+  conditions:
+  - '[STATUS] == 200'
+  - '[RESPONSE_TIME] < 5000'
+  alerts:
+  - type: email
+    failure-threshold: 3
+    success-threshold: 2
+    send-on-resolved: true
+    description: Nicht erreichbar
 - name: 'GS-Crawler: 070_wochenmarkt · Ausgabe'
   group: Events
   url: https://crawler.goslar.app/crawler/070_wochenmarkt/070_wochenmarkt_card.json
@@ -915,6 +928,17 @@ external-endpoints:
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
     interval: 3h30m
+  alerts:
+  - type: email
+    failure-threshold: 1
+    success-threshold: 1
+    send-on-resolved: true
+    description: Crawler-Lauf fehlgeschlagen oder ausgeblieben
+- name: 'GS-Crawler: 108_gsc08'
+  group: Sport
+  token: 504d990f12433692f61ccf73850736c2
+  heartbeat:
+    interval: 13h30m
   alerts:
   - type: email
     failure-threshold: 1
