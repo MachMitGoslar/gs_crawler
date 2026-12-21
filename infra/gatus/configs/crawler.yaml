@@ -938,7 +938,7 @@ external-endpoints:
   group: Sport
   token: 504d990f12433692f61ccf73850736c2
   heartbeat:
-    interval: 13h30m
+    interval: 4h30m
   alerts:
   - type: email
     failure-threshold: 1

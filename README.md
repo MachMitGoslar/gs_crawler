@@ -119,7 +119,7 @@ _Sportvereine: Spiele, Kader und Nachrichten_
 
 | ID | Name | Type | Schedule | Output Files |
 |:---|:-----|:-----|:---------|:-------------|
-| 108_gsc08 | Goslarer SC 08 – 1. Herren | Club Website (ClubShare) | 2x täglich (04:00, 16:00) | `108_gsc08/108_gsc08.json, 108_gsc08/108_gsc08_s...` |
+| 108_gsc08 | Goslarer SC 08 – 1. Herren | Club Website (ClubShare) | Alle 3 Stunden | `108_gsc08/108_gsc08.json, 108_gsc08/108_gsc08_a...` |
 
 ### API Services
 _API endpoints and services_

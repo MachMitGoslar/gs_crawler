@@ -672,13 +672,13 @@ crawlers:
     category: sports
     type: "Club Website (ClubShare)"
     source: "https://www.gsc08.de/herren/die-erste"
-    schedule: "0 4,16 * * *"
-    schedule_human: "2x täglich (04:00, 16:00)"
+    # alle 3 Stunden: die Kachel wechselt je Lauf zwischen nächstem Spiel, neuester News und einem Spieler
+    schedule: "0 */3 * * *"
+    schedule_human: "Alle 3 Stunden"
     expected_files:
       - "108_gsc08/108_gsc08.json"
-      - "108_gsc08/108_gsc08_spiele.json"
+      - "108_gsc08/108_gsc08_alle.json"
       - "108_gsc08/108_gsc08_kader.json"
-      - "108_gsc08/108_gsc08_news.json"
     implementation: custom
     runtime: temporal
     worker: data

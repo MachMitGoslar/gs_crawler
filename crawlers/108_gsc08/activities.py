@@ -5,6 +5,7 @@ news-row-column__*); eine öffentliche JSON-API gibt es nicht. Die Spieldaten se
 den ClubShare einbindet.
 """
 import re
+from html import escape
 from datetime import date, datetime
 from typing import Any
 from urllib.parse import parse_qs, urljoin, urlparse
@@ -14,7 +15,7 @@ from bs4 import BeautifulSoup
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
-from activities import Fetch, Outputs, get
+from activities import Fetch, get
 
 CRAWLER_ID = "108_gsc08"
 SITE_URL = "https://www.gsc08.de"
@@ -24,10 +25,16 @@ SQUAD_URL = f"{TEAM_URL}/team-kader"
 NEWS_URL = f"{SITE_URL}/nachrichten/1-mannschaft"
 BASE_URL = f"https://crawler.goslar.app/crawler/{CRAWLER_ID}"
 
+# Die App hat drei JSON-Ansichten: Kachel → Index → Detailseite. Eine call_to_action_url auf ein JSON öffnet die
+# nächste Ansicht, jede andere URL den Browser. Index → Index kann die App (noch) nicht, daher ist der Kader eine
+# Detailseite. Kachel → Übersicht (Spiele, Kader, News) → je Eintrag eine Detailseite.
 CARD_FILE = f"{CRAWLER_ID}.json"
-MATCHES_FILE = f"{CRAWLER_ID}_spiele.json"
+INDEX_FILE = f"{CRAWLER_ID}_alle.json"
 SQUAD_FILE = f"{CRAWLER_ID}_kader.json"
-NEWS_FILE = f"{CRAWLER_ID}_news.json"
+DETAIL_FILE = CRAWLER_ID + "_{id}.json"
+DETAIL_FILE_PATTERN = f"{CRAWLER_ID}_[0-9]*.json"   # cleanup: Detailseiten, die es nicht mehr gibt
+MATCHES_IN_INDEX = 5
+# Die Kachel wechselt je 3-Stunden-Fenster (ein Lauf je Fenster, siehe schedule): nächstes Spiel, neueste News, Spieler
 
 CLUB_NAME = "Goslarer SC 08"
 OWN_CLUB = "goslarer"            # erkennt „Goslarer SC“ und „Goslarer Sport Club von 1908 e.V.“
@@ -63,10 +70,6 @@ def truncate(text, limit=TEASER_MAX_LENGTH):
 
 def now_local():
     return datetime.now(LOCAL_TIMEZONE)
-
-
-def published_stamp():
-    return now_local().strftime("%Y-%m-%dT%H:%M")
 
 
 # --- Spiele ---------------------------------------------------------------------------------------------------
@@ -193,7 +196,6 @@ def parse_squad_page(html):
                 "number": int(number) if number.isdigit() else None,
                 # „Weitere Spieler“ ist keine Position
                 "position": text_of(card, ".player-column__position") or ("" if heading == "Weitere Spieler" else heading),
-                "captain": bool(card.select_one(".player-column__captain")),
                 "image_url": absolute(image.get("src")) if image else "",
                 "profile_url": absolute(link.get("href")) if link else "",
             })
@@ -252,16 +254,28 @@ def parse_news_page(html):
     return articles
 
 
+def paragraph_html(node):
+    """Absatz als HTML für die Detailseite: nur Text (escaped) und Zeilenumbrüche, kein Markup der Quelle."""
+    lines = [clean(line) for line in node.get_text("\n").split("\n")]
+    return "<br>".join(escape(line) for line in lines if line)
+
+
 def parse_article(html):
-    """Teaser aus dem Artikeltext, Autor und großes Bild."""
+    """Teaser, Artikeltext als einfaches HTML, Bilder und Autor."""
     soup = BeautifulSoup(html, "html.parser")
     body = soup.select_one(".news-article-detail__components")
-    paragraphs = [clean(p.get_text(" ")) for p in body.find_all(["p", "li"])] if body else []
+    for br in body.find_all("br") if body else []:
+        br.replace_with("\n")
+    blocks = [b for b in (body.find_all(["p", "li", "h2", "h3", "h4"]) if body else [])]
+    paragraphs = [paragraph_html(b) for b in blocks]
     image = soup.select_one("meta[property='og:image']")
+    images = [image.get("content", "")] if image and image.get("content") else []
+    images += [absolute(img.get("src")) for img in (body.find_all("img") if body else []) if img.get("src")]
     return {
-        "teaser": truncate(" ".join(p for p in paragraphs if p)),
+        "teaser": truncate(" ".join(clean(b.get_text(" ")) for b in blocks)),
+        "body_html": "".join(f"<p>{p}</p>" for p in paragraphs if p),
         "author": text_of(soup, ".news-article-detail__author"),
-        "large_image_url": image.get("content", "") if image else "",
+        "images": list(dict.fromkeys(images)),
     }
 
 
@@ -272,7 +286,7 @@ def load_news(html: str) -> list[dict[str, Any]]:
     if not articles:
         raise ApplicationError(f"{NEWS_URL}: keine Artikel (.news-row-column), Seite umgebaut?", type="NoEntries")
     for article in articles:
-        article.update(teaser="", author="", large_image_url="")
+        article.update(teaser="", body_html="", author="", images=[])
         try:
             article.update(parse_article(get(Fetch(article["url"], timeout_seconds=20)).text))
         except ApplicationError as error:
@@ -301,66 +315,120 @@ def match_description(match):
     return " · ".join(p for p in parts if p)
 
 
-def match_entry(match, published_at):
-    return {
-        "id": urlparse(match["url"]).path.rsplit("/", 1)[-1],
-        "title": match_title(match),
-        "description": match_description(match),
-        "image_url": match["opponent_logo_url"],
-        "call_to_action_url": match["url"],
-        "published_at": published_at,
-        "kickoff": f"{match['date']}T{match['time']}" if match["time"] else match["date"],
-    } | match
-
-
-def player_entry(player, published_at):
-    number = f"#{player['number']} · " if player["number"] is not None else ""
+def player_description(player):
+    number = f"Nr. {player['number']} · " if player["number"] is not None else ""
     details = " · ".join(f"{i['label']}: {i['value']}" for i in player["info"])
-    return {
-        "id": urlparse(player["profile_url"]).path.rsplit("/", 1)[-1] or player["name"],
-        "title": player["name"],
-        "description": number + (player["position"] or "Spieler") + (f" – {details}" if details else ""),
-        "call_to_action_url": player["profile_url"] or SQUAD_URL,
-        "published_at": published_at,
-    } | player
+    return number + (player["position"] or "Spieler") + (f" · {details}" if details else "")
 
 
-def news_entry(article, published_at):
-    return {
-        "id": urlparse(article["url"]).path.split("/")[3] if article["url"].count("/") >= 5 else article["url"],
-        "title": article["title"],
-        "description": article["teaser"],
-        "image_url": article["image_url"],
-        "call_to_action_url": article["url"],
-        "published_at": f"{article['date']}T00:00" if article["date"] else published_at,
-    } | article
+def entry(title, description, image_url, url, published_at):
+    """Kachel bzw. Index-Eintrag im Format der App."""
+    return {"title": title, "description": description, "image_url": image_url or "",
+            "call_to_action_url": url, "published_at": published_at}
 
 
-def build_card(matches, published_at):
+def detail(number, title, summary, description_html, images, url, published_at):
+    """Detailseite im Format der App."""
+    return {"id": number, "title": title, "summary": summary, "description": description_html,
+            "images": [{"url": u} for u in images if u], "call_to_action_url": url or None,
+            "published_at": published_at}
+
+
+def match_detail(number, match, published_at):
+    when = weekday_date(match["date"]) + (f", {match['time']} Uhr" if match["time"] else "")
+    rows = [f"<p><strong>{escape(when)}</strong>" + (f" ({escape(match['note'])})" if match["note"] else "") + "</p>",
+            f"<p>{escape(match['competition'])}" + (f" · {escape(match['round'])}" if match["round"] else "") + "</p>",
+            f"<p>{'Heimspiel' if match['home'] else 'Auswärtsspiel'} gegen {escape(match['opponent'])}"
+            + (f" ({escape(match['opponent_team'])})" if match["opponent_team"] else "") + "</p>"]
+    if match["venue"]:
+        rows.append(f"<p>Spielort: {escape(match['venue'])}"
+                    + (f", {escape(match['venue_address'])}" if match["venue_address"] else "") + "</p>")
+    rows.append("<p>Aufstellung, Liveticker und Ergebnis im Matchcenter auf gsc08.de.</p>")
+    summary = " · ".join(p for p in [when, match["venue"]] if p)
+    return detail(number, match_title(match), summary, "".join(rows), [match["opponent_logo_url"]], match["url"],
+                  published_at)
+
+
+def news_detail(number, article, published_at):
+    byline = " · ".join(p for p in [article["date"] and date.fromisoformat(article["date"]).strftime("%d.%m.%Y"),
+                                    article["author"]] if p)
+    body = article["body_html"] or f"<p>{escape(article['teaser'])}</p>"
+    return detail(number, article["title"], byline, body, article["images"] or [article["image_url"]], article["url"],
+                  published_at)
+
+
+def squad_detail(number, squad, published_at):
+    """Der ganze Kader auf einer Detailseite, nach Position gruppiert; Fotos als Bildergalerie."""
+    groups = {}
+    for player in squad:
+        groups.setdefault(player["position"] or "Weitere Spieler", []).append(player)
+    html = []
+    for position, players in groups.items():
+        html.append(f"<h3>{escape(position)}</h3>")
+        for p in players:
+            number_text = f"{p['number']} · " if p["number"] is not None else ""
+            details = ", ".join(f"{i['label']} {i['value']}" for i in p["info"])
+            html.append(f"<p><strong>{escape(number_text + p['name'])}</strong>"
+                        + (f"<br>{escape(details)}" if details else "") + "</p>")
+    summary = f"{len(squad)} Spieler der 1. Herren"
+    return detail(number, "Der Kader der 1. Herren", summary, "".join(html), [p["image_url"] for p in squad],
+                  SQUAD_URL, published_at)
+
+
+def build_files(matches, squad, news, now):
+    """Kachel, Übersicht und Detailseiten. Reihenfolge der Übersicht: kommende Spiele, Kader, News."""
+    published_at = now.strftime("%Y-%m-%dT%H:%M")
+    index, details = [], {}
+
+    def add(item, page, detail_file=None):
+        number = len(index) + 1
+        name = detail_file or DETAIL_FILE.format(id=number)
+        details[name] = page(number)
+        index.append({"id": number} | item | {"call_to_action_url": f"{BASE_URL}/{name}"})
+
+    for m in matches[:MATCHES_IN_INDEX]:
+        add(entry(match_title(m), match_description(m), m["opponent_logo_url"], "", published_at),
+            lambda n, m=m: match_detail(n, m, published_at))
+    if not matches:
+        index.append({"id": 1} | entry("Derzeit keine Spiele angesetzt",
+                                       "Spielplan und Ergebnisse der 1. Herren auf gsc08.de.", "", MATCHES_URL,
+                                       published_at))
+    positions = list(dict.fromkeys(p["position"] for p in squad if p["position"]))
+    add(entry("Der Kader der 1. Herren", f"{len(squad)} Spieler: {', '.join(positions)}",
+              next((p["image_url"] for p in squad if p["image_url"]), ""), "", published_at),
+        lambda n: squad_detail(n, squad, published_at), SQUAD_FILE)
+    for a in news:
+        a_published = f"{a['date']}T00:00" if a["date"] else published_at
+        add(entry(a["title"], a["teaser"], a["image_url"], "", a_published),
+            lambda n, a=a, ap=a_published: news_detail(n, a, ap))
+    return {CARD_FILE: build_card(matches, squad, news, now), INDEX_FILE: index} | details
+
+
+def build_card(matches, squad, news, now):
+    """Kachel: wechselt je 3-Stunden-Fenster zwischen nächstem Spiel, neuester News und einem Spieler.
+    Text + Bild: der Titel ist nur die inhaltliche Markierung, die eigentliche Überschrift steht in der description."""
+    published_at = now.strftime("%Y-%m-%dT%H:%M")
+    index_url = f"{BASE_URL}/{INDEX_FILE}"
+    options = []
     if matches:
-        nxt = matches[0]
-        return {
-            "title": f"Nächstes Spiel: {match_title(nxt)}",
-            "description": match_description(nxt),
-            "image_url": nxt["opponent_logo_url"],
-            "call_to_action_url": f"{BASE_URL}/{MATCHES_FILE}",
-            "published_at": published_at,
-        }
-    return {
-        "title": f"{CLUB_NAME}: 1. Herren",
-        "description": "Derzeit sind keine Spiele angesetzt. Spielplan und Ergebnisse auf gsc08.de.",
-        "image_url": "",
-        "call_to_action_url": MATCHES_URL,
-        "published_at": published_at,
-    }
+        m = matches[0]
+        options.append(entry("Nächstes Spiel", f"{match_title(m)}: {match_description(m)}", m["opponent_logo_url"],
+                             index_url, published_at))
+    if news:
+        a = news[0]
+        teaser = f"{a['title']}: {a['teaser']}" if a["teaser"] else a["title"]
+        options.append(entry("Neues von der 1. Herren", teaser, a["image_url"], index_url, published_at))
+    with_photo = [p for p in squad if p["image_url"]]
+    if with_photo:
+        # Ein Spieler pro Tag, damit die Kachel nicht bei jedem Lauf einen anderen zeigt
+        p = with_photo[now.timetuple().tm_yday % len(with_photo)]
+        options.append(entry("Im Kader", f"{p['name']}: {player_description(p)}", p["image_url"], index_url,
+                             published_at))
+    entry_item = options[(now.hour // 3) % len(options)]
+    entry_item["title"] = "GSC-Fancard: " + entry_item["title"]
+    return entry_item
 
 
 @activity.defn
-def build_gsc08(matches: list[dict[str, Any]], squad: list[dict[str, Any]], news: list[dict[str, Any]]) -> Outputs:
-    published_at = published_stamp()
-    return Outputs(CRAWLER_ID, json_files={
-        CARD_FILE: build_card(matches, published_at),
-        MATCHES_FILE: [match_entry(m, published_at) for m in matches],
-        SQUAD_FILE: [player_entry(p, published_at) for p in squad],
-        NEWS_FILE: [news_entry(a, published_at) for a in news],
-    })
+def build_gsc08(matches: list[dict[str, Any]], squad: list[dict[str, Any]], news: list[dict[str, Any]]) -> dict[str, Any]:
+    return build_files(matches, squad, news, now_local())
