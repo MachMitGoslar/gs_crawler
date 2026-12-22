@@ -328,9 +328,12 @@ def entry(title, description, image_url, url, published_at):
 
 
 def detail(number, title, summary, description_html, images, url, published_at):
-    """Detailseite im Format der App."""
+    """Detailseite im Format der App. Sie wertet call_to_action_url hier nicht aus, daher steht der Link zur
+    Website am Ende der description."""
+    if url:
+        description_html += f'<p><a href="{escape(url)}">Zur Website</a></p>'
     return {"id": number, "title": title, "summary": summary, "description": description_html,
-            "images": [{"url": u} for u in images if u], "call_to_action_url": url or None,
+            "images": [{"url": u} for u in images if u], "call_to_action_url": None,
             "published_at": published_at}
 
 
